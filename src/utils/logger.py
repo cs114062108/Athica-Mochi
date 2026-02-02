@@ -20,10 +20,16 @@ def create_logger() -> logging.Logger:
     if logger.handlers:
         return logger
 
-    formatter = logging.Formatter(
-        "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s", 
-        datefmt="%H:%M:%S"
-    )
+    if not IS_CLOUD:
+        formatter = logging.Formatter(
+            "[%(asctime)s] [%(levelname)s] [%(name)s] %(message)s", 
+            datefmt="%H:%M:%S"
+        )
+    else:
+        formatter = logging.Formatter(
+            "[%(asctime)s] [%(levelname)s] %(message)s", 
+            datefmt="%H:%M:%S"
+        )
 
     stream_handler = logging.StreamHandler(sys.stdout)
     stream_handler.setFormatter(formatter)

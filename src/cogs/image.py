@@ -3,7 +3,6 @@ from discord.ext import commands
 from discord import app_commands
 from discord import User, Member
 from discord.ext.commands import Context
-import requests
 import random
 
 # API
