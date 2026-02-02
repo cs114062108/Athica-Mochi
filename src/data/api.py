@@ -22,17 +22,17 @@ GUILD_IDS = [DEVELOPMENT_SERVER_ID, TEST_SERVER_ID]
 GUILDS = [GUILD, TEST_GUILD]
 
 # -- May be sensitive --
-MY_SERVER_ID = int(os.getenv("MY_SERVER_ID"))
-MY_GUILD = discord.Object(id=MY_SERVER_ID)
-DU_SERVER_ID = int(os.getenv("DU_SERVER_ID"))
-DU_GUILD = discord.Object(id=DU_SERVER_ID)
-CAT_SERVER_ID = int(os.getenv("CAT_SERVER_ID"))
-CAT_GUILD = discord.Object(id=CAT_SERVER_ID)
-
-MY_GUILD_IDS = [MY_SERVER_ID, DU_SERVER_ID, CAT_SERVER_ID]
-MY_GUILDS = [MY_GUILD, DU_GUILD, CAT_GUILD]
-
 if not IS_CLOUD:
+    MY_SERVER_ID = int(os.getenv("MY_SERVER_ID"))
+    MY_GUILD = discord.Object(id=MY_SERVER_ID)
+    DU_SERVER_ID = int(os.getenv("DU_SERVER_ID"))
+    DU_GUILD = discord.Object(id=DU_SERVER_ID)
+    CAT_SERVER_ID = int(os.getenv("CAT_SERVER_ID"))
+    CAT_GUILD = discord.Object(id=CAT_SERVER_ID)
+
+    MY_GUILD_IDS = [MY_SERVER_ID, DU_SERVER_ID, CAT_SERVER_ID]
+    MY_GUILDS = [MY_GUILD, DU_GUILD, CAT_GUILD]
+    
     print("Bot running on local")
     print(f"Before extend: {GUILD_IDS}")
     GUILD_IDS.extend(MY_GUILD_IDS)
