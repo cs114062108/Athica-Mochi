@@ -1,0 +1,121 @@
+import discord
+from discord.ext import commands
+from discord import app_commands
+from discord import User, Member
+from discord.ext.commands import Context
+import requests
+import random
+
+# API
+from src.data.api import *
+# Logger
+from src.utils import Logger
+# Load
+from src.utils import loader
+# Resource
+from src.core.services import resource_manager
+
+class Image(commands.Cog):
+    """Image cog"""
+    bot: commands.Bot
+    
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        
+    # --- Event ---
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        if message.author == self.bot.user:
+            return
+        
+        # Attachments
+        if message.attachments:
+            for attachment in message.attachments:
+                # Check if the content_type starts with 'image'
+                if attachment.content_type:
+                    Logger.info(f"Attachment detected, type: {attachment.content_type}")
+                    if attachment.content_type.startswith('image'):
+                        channel = message.channel
+                        Logger.info(f"I see {message.author.display_name} uploaded an image: {attachment.filename}")
+                        try:
+                            #await channel.send(file=attachment)
+                            await channel.send(attachment.url)
+                        except Exception as error:
+                            Logger.warning(error)
+                            await channel.send("Error!")
+        
+        # Stickers
+        if message.stickers:
+            await message.channel.send("Nice sticker!")
+    
+    # --- Slash Commands ---
+    @app_commands.command(name="list_cat_images", description="List cat image files from local [image]")
+    @app_commands.guilds(*GUILDS)
+    async def list_cat_slash(self, interaction: discord.Interaction):
+        condition = await self.bot.is_owner(interaction.user)
+        if not condition:
+            interaction.response.send_message("You are not my developer!")
+            return
+        
+        await interaction.response.send_message("Developer, here are the list of the cat images:", ephemeral=True)
+        image_tab = [f"  {image_name}" for image_name in loader.list_image("cat")]
+        image_name_tab = [f"  {image_name}" for image_name in loader.list_image_name("cat")]
+        note = "Cat images:"
+        note_2 = "Cat images with only name:"
+        output = f"{note}\n" + "\n".join(image_tab) + "\n"*2 + f"{note_2}\n" + "\n".join(image_name_tab)
+        await interaction.followup.send(f"```\n{output}\n```", ephemeral=True)
+    
+    @app_commands.command(name="random_cat_image", description="Random cat image from local [image]")
+    @app_commands.guilds(*GUILDS)
+    async def random_cat_image(self, interaction: discord.Interaction):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer()
+        
+        image_paths = loader.list_image("cat")
+        image_path = "cat/" + random.choice(image_paths)
+        
+        try:
+            image = loader.load_image(image_path)
+            #image = resource_manager.get_image(image_path)
+            await interaction.channel.send(file=image)
+            await interaction.followup.send(f"Sent image: {image_path}")
+        except Exception as error:
+            Logger.warning(f"Error sending image '{image_path}': {error}")
+            await interaction.followup.send(f"Error sending image: {image_path}")
+    
+    async def food_autocomplete(
+        self, 
+        interaction: discord.Interaction, 
+        current: str
+    ) -> list[app_commands.Choice[str]]:
+        image_paths = loader.list_image("cat")
+        
+        # Filter the list based on what the user has typed so far (current)
+        return [
+            app_commands.Choice(name=image_path, value=image_path)
+            for image_path in image_paths if current.lower() in image_path.lower()
+        ][:25] # Always slice to 25!
+    
+    @app_commands.command(name="cat_image", description="Random cat image from local [image]")
+    @app_commands.guilds(*GUILDS)
+    @app_commands.describe(image_path="The food you want to eat")
+    @app_commands.autocomplete(image_path=food_autocomplete)
+    async def cat_image(self, interaction: discord.Interaction, image_path: str):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer()
+        
+        image_path = "cat/" + image_path
+        
+        try:
+            image = loader.load_image(image_path)
+            #image = resource_manager.get_image(image_path)
+            await interaction.channel.send(file=image)
+            await interaction.followup.send(f"Sent image: {image_path}")
+        except Exception as error:
+            Logger.warning(f"Error sending image '{image_path}': {error}")
+            await interaction.followup.send(f"Error sending image: {image_path}")
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Image(bot))
+    

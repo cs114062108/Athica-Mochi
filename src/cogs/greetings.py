@@ -1,0 +1,59 @@
+import discord
+from discord.ext import commands
+from discord import app_commands
+from discord import User, Member
+
+# API
+from src.data.api import *
+# Logger
+from src.utils import Logger
+
+class Greetings(commands.Cog):
+    bot: commands.Bot
+    
+    def __init__(self, bot: commands.Bot):
+        self.bot = bot
+        
+    # --- Event ---
+    @commands.Cog.listener()
+    async def on_member_join(self, member: discord.Member):
+        Logger.info(f"{member.name} just joined!")
+        #channel = self.bot.get_channel(WELCOME_CHANNEL_ID)
+        channel = member.guild.system_channel
+        await channel.send(f"Greetings, **{member.display_name}**! Welcome to this server!")
+    
+    @commands.Cog.listener()
+    async def on_member_remove(self, member: discord.Member):
+        Logger.info(f"{member.name} just leaved! Boo hoo!")
+        #channel = self.bot.get_channel(WELCOME_CHANNEL_ID)
+        channel = member.guild.system_channel
+        await channel.send(f"Goodbye, **{member.display_name}**! See you very soon!")
+    
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        if message.author == self.bot.user:
+            return
+        
+        if self.bot.user.mentioned_in(message):
+            await message.reply(f"{message.author.mention}, did you just call me?")
+    
+    # --- Prefix Commands ---
+    @commands.command()
+    async def ping(self, ctx: commands.Context):
+        """basic testing ping pong command"""
+        await ctx.send('Pong!')
+    
+    @commands.command()
+    async def hello(self, ctx: commands.Context):
+        """bot say hello"""
+        await ctx.send("Hello, I am the discord bot!")
+    
+    # --- Slash Commands ---
+    @app_commands.command(name="hello", description="Say hello to the world! [greetings]")
+    @app_commands.guilds(*GUILDS)
+    async def say_hello(self, interaction: discord.Interaction):
+        await interaction.response.send_message("Hello world by a slash command from a cog!")
+
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(Greetings(bot))

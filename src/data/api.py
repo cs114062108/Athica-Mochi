@@ -1,0 +1,62 @@
+from __future__ import annotations
+import discord
+import os
+from dotenv import load_dotenv
+
+# Load in environmental variables (stores Token)
+load_dotenv()
+TOKEN = os.getenv("DISCORD_TOKEN")
+
+# Check environment: Detect if running on cloud
+# 大多數雲端平台會自動設定一些變數，例如 Render 會設定 RENDER=true
+# 我們也可以自己在雲端設定一個 ENV=production
+IS_CLOUD = os.getenv('RENDER') == 'true' or os.getenv('ENV') == 'production'
+
+# Development server ID for slash commands
+DEVELOPMENT_SERVER_ID = int(os.getenv("DEVELOPMENT_SERVER_ID"))
+GUILD = discord.Object(id=DEVELOPMENT_SERVER_ID)
+TEST_SERVER_ID = int(os.getenv("TEST_SERVER_ID"))
+TEST_GUILD = discord.Object(id=TEST_SERVER_ID)
+
+GUILD_IDS = [DEVELOPMENT_SERVER_ID, TEST_SERVER_ID]
+GUILDS = [GUILD, TEST_GUILD]
+
+# -- May be sensitive --
+MY_SERVER_ID = int(os.getenv("MY_SERVER_ID"))
+MY_GUILD = discord.Object(id=MY_SERVER_ID)
+DU_SERVER_ID = int(os.getenv("DU_SERVER_ID"))
+DU_GUILD = discord.Object(id=DU_SERVER_ID)
+CAT_SERVER_ID = int(os.getenv("CAT_SERVER_ID"))
+CAT_GUILD = discord.Object(id=CAT_SERVER_ID)
+
+MY_GUILD_IDS = [MY_SERVER_ID, DU_SERVER_ID, CAT_SERVER_ID]
+MY_GUILDS = [MY_GUILD, DU_GUILD, CAT_GUILD]
+
+if not IS_CLOUD:
+    print("Bot running on local")
+    print(f"Before extend: {GUILD_IDS}")
+    GUILD_IDS.extend(MY_GUILD_IDS)
+    GUILDS.extend(MY_GUILDS)
+    print(f"After extend: {GUILD_IDS}")
+else:
+    print("Bot running on cloud")
+
+# Define specific channel ID
+TARGET_CHANNEL_ID = int(os.getenv("TARGET_CHANNEL_ID"))
+
+# Welcome channel ID
+WELCOME_CHANNEL_ID = int(os.getenv("WELCOME_CHANNEL_ID"))
+
+# All for import
+__all__ = [
+    "TOKEN",
+    "IS_CLOUD",
+    "DEVELOPMENT_SERVER_ID",
+    "GUILD",
+    "TEST_SERVER_ID",
+    "TEST_GUILD",
+    "GUILD_IDS",
+    "GUILDS",
+    "TARGET_CHANNEL_ID",
+    "WELCOME_CHANNEL_ID"
+]

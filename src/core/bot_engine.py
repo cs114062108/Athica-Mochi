@@ -1,0 +1,140 @@
+import discord
+from discord.ext import commands
+import os
+from typing import override
+
+# API
+from src.data.api import *
+# Logger
+from src.utils import Logger
+
+class BotEngine(commands.Bot):
+    # My guilds
+    guild: discord.Object | None
+    my_guilds: list[discord.Object]
+    # for cogs
+    initial_extensions: list[str]
+    
+    def __init__(self, intents: discord.Intents, guilds: list[discord.Object] | None, guild: discord.Object | None = None):
+        super().__init__(command_prefix='!', intents=intents)
+        # My guilds
+        self.guild = guild
+        if guilds is not None:
+            self.my_guilds = guilds
+        else:
+            self.my_guilds = []
+        
+        # cogs
+        self.initial_extensions= []
+        for filename in os.listdir("./src/cogs"):
+            if filename.endswith(".py"):
+                self.initial_extensions.append("src.cogs." + filename[:-3]) # import cogs like module
+        print(self.initial_extensions)
+
+    @override
+    async def on_ready(self):
+        """當機器人成功連線時觸發"""
+        # Load cogs
+        try:
+            for extension in self.initial_extensions:
+                await self.load_extension(extension)
+                Logger.info(f"Loading extention: {extension}")
+            Logger.info(f"Loading {len(self.initial_extensions)} cog files")
+        except Exception as e:
+            Logger.warning(f"Error loading cogs: {e}")
+        
+        # Preparing Presence
+        ready = discord.Activity(type=discord.ActivityType.listening, name="On preparing...")
+        await self.change_presence(status=discord.Status.do_not_disturb, activity=ready)
+        
+        # Load slash commands
+        try:
+            # main
+            """
+            Logger.info(f"Loading nonglobal slash commands to guild {self.guild.id}")
+            local_slash = await self.tree.sync(guild=self.guild)
+            Logger.info(f"Loaded {len(local_slash)} nonglobal slash commands to guild {self.guild.id}")
+            """
+            local_count = 0
+            for guild in self.my_guilds:
+                Logger.info(f"Loading nonglobal slash commands to guild {guild.id}")
+                local_slash = await self.tree.sync(guild=guild)
+                Logger.info(f"Loaded {len(local_slash)} nonglobal slash commands to guild {guild.id}")
+                if local_count == 0:
+                    local_count = len(local_slash)
+            
+            Logger.info(f"Current log in user: {self.user.name} (ID: {self.user.id})")
+            # list owner test
+            print("Owner ids:")
+            if self.owner_ids:
+                for owner_id in self.owner_id:
+                    print(owner_id)
+            print("-----------------------------------------------")
+            
+            # cogs
+            Logger.info(f"Copying all global slash commands to guild {self.guild.id}")
+            self.tree.copy_global_to(guild=self.guild)
+            global_slash = await self.tree.sync(guild=self.guild)
+            global_shash_cnt = max(len(global_slash)-local_count, 0)
+            print("-----------------------------------------------")
+            Logger.info(f"Copied all {global_shash_cnt} global slash commands to guild {self.guild.id}")
+            print("-----------------------------------------------")
+        except Exception as e:
+            Logger.warning(f"Error syncing slash commands: {e}")
+        
+        # Ready Presence
+        game = discord.Game("Visual Studio Code CodeBlocks DevC++ IDLE Integration")
+        music = discord.Activity(type=discord.ActivityType.listening, name="Huntrix Golden Takedown")
+        game_stream = discord.Streaming(name="Google Gemini Nano Banana", url="https://gemini.google.com/app")
+        await self.change_presence(status=discord.Status.online, activity=game)
+            
+    @override
+    async def on_message(self, message: discord.Message):
+        """當有新訊息發生時觸發"""
+        # 排除機器人自己的訊息，避免無窮迴圈
+        if message.author == self.user:
+            return
+
+        # 1. 判斷是否為個人私訊 (DM)
+        if message.guild is None:
+            Logger.info(f"收到來自 {message.author} 的私訊：{message.content}")
+            await message.author.send(f"Greetings {message.author.mention}! This is a reply in a personal chatroom!")
+            return # 處理完私訊後結束，不跑後續邏輯
+
+        # 2. 判斷是否為特定頻道 (Specific Channel)
+        if message.channel.id == TARGET_CHANNEL_ID:
+            Logger.info(f"在指定頻道收到訊息：{message.content}")
+            await message.channel.send("偵測到指定頻道訊息，正在處理...")
+
+        # 3. 判斷是否為伺服器中的一般訊息 (Server-wide)
+        else:
+            Logger.info(f"在伺服器 [{message.guild.name}] 的頻道 [{message.channel.name}] 收到 {message.author.display_name} {message.author} 的訊息")
+            # 這裡可以實作全伺服器通用的功能，例如關鍵字偵測
+            if "help" in message.content.lower() and not("!help" in message.content.lower()):
+                await message.reply("Do you need help? Try using !help or !cmd to see the list of commands.")
+            
+            if message.content.lower().startswith("hello"):
+                #await message.channel.send(f"Hi there, {message.author.display_name}!")
+                await message.reply(f"**Hi** *there*, {message.author.mention}!")
+                await message.channel.send(f"I am ||**{self.user.display_name}**||! Nice to meet you!")
+        
+            
+        # 確保指令 (如 !hello) 仍能被正確執行
+        await self.process_commands(message)
+    
+    # Pefix command error
+    @override
+    async def on_command_error(self, ctx: commands.Context, error: commands.errors.CommandError):
+        """discord.py error handling"""
+        if isinstance(error, commands.MissingPermissions):
+            await ctx.send("You don't have permission to run this command")
+            Logger.info("CommandError handled: Missing permissions")
+        elif isinstance(error, commands.errors.CommandNotFound):
+            await ctx.send(str(error))
+            Logger.info("CommandError handled: Command not found")
+        elif isinstance(error, commands.MissingRequiredArgument):
+            await ctx.send("Some arguments missing")
+            Logger.info("CommandError handled: Missing required arguments")
+        else:
+            Logger.warning(type(error))
+            Logger.warning(str(error))
