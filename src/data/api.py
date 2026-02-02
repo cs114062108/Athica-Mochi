@@ -32,13 +32,19 @@ if not IS_CLOUD:
 
     MY_GUILD_IDS = [MY_SERVER_ID, DU_SERVER_ID, CAT_SERVER_ID]
     MY_GUILDS = [MY_GUILD, DU_GUILD, CAT_GUILD]
-    
+
     print("Bot running on local")
     print(f"Before extend: {GUILD_IDS}")
     GUILD_IDS.extend(MY_GUILD_IDS)
     GUILDS.extend(MY_GUILDS)
     print(f"After extend: {GUILD_IDS}")
 else:
+    MY_SERVER_ID = None
+    MY_GUILD = None
+    DU_SERVER_ID = None
+    DU_GUILD = None
+    CAT_SERVER_ID = None
+    CAT_GUILD = None
     print("Bot running on cloud")
 
 # -- Temp target channels --
@@ -46,7 +52,10 @@ else:
 TARGET_CHANNEL_ID = int(os.getenv("TARGET_CHANNEL_ID"))
 
 # Welcome channel ID
-WELCOME_CHANNEL_ID = int(os.getenv("WELCOME_CHANNEL_ID"))
+if not IS_CLOUD:
+    WELCOME_CHANNEL_ID = int(os.getenv("WELCOME_CHANNEL_ID"))
+else:
+    WELCOME_CHANNEL_ID = None
 
 # All for import
 __all__ = [
