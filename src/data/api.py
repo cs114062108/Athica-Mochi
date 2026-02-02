@@ -41,6 +41,7 @@ if not IS_CLOUD:
 else:
     print("Bot running on cloud")
 
+# -- Temp target channels --
 # Define specific channel ID
 TARGET_CHANNEL_ID = int(os.getenv("TARGET_CHANNEL_ID"))
 
