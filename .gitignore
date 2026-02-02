@@ -245,3 +245,6 @@ exercise/
 # temp
 cog_temp/
 maintemp.py
+
+# youtube
+yt_dl.py
