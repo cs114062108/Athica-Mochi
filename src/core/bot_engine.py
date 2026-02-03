@@ -57,11 +57,14 @@ class BotEngine(commands.Bot):
             """
             local_count = 0
             for guild in self.my_guilds:
-                Logger.info(f"Loading nonglobal slash commands to guild {guild.id}")
-                local_slash = await self.tree.sync(guild=guild)
-                Logger.info(f"Loaded {len(local_slash)} nonglobal slash commands to guild {guild.id}")
-                if local_count == 0:
-                    local_count = len(local_slash)
+                try:
+                    Logger.info(f"Loading nonglobal slash commands to guild {guild.id}")
+                    local_slash = await self.tree.sync(guild=guild)
+                    Logger.info(f"Loaded {len(local_slash)} nonglobal slash commands to guild {guild.id}")
+                    if local_count == 0:
+                        local_count = len(local_slash)
+                except Exception as error:
+                    Logger.warning(f"Error syncing slash commands to guild: {error}")
             
             Logger.info(f"Current log in user: {self.user.name} (ID: {self.user.id})")
             # list owner test

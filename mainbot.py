@@ -245,10 +245,10 @@ async def set_default_role_color(guild: discord.Guild, interaction: discord.Inte
 # --- Keep Alive Web Server ---
 if IS_CLOUD:
     app = Flask('')
-
+    
     @app.route('/')
     def home():
-        return "Bot is alive and running on Cloud!"
+        return "The bot Athica Mochi is alive and running on Cloud!"
 
     def run_web():
         # 雲端平台會提供 PORT 變數
@@ -269,11 +269,18 @@ async def main():
     # 執行環境判斷後的行為
     keep_alive()
     
+    if IS_CLOUD:
+        Logger.info("On cloud, use bot token")
+        token = TOKEN
+    else:
+        Logger.info("Not on cloud, use test token")
+        token = TEST_TOKEN
+    
     async with bot:
-        await bot.start(TOKEN)
+        await bot.start(token)
 
 if __name__ == "__main__":
-    if TOKEN:
+    if (TOKEN is not None) or (TEST_TOKEN is not None):
         #bot.run(TOKEN) # Must be commented off
         try:
             asyncio.run(main())

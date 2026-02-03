@@ -3,14 +3,19 @@ import discord
 import os
 from dotenv import load_dotenv
 
-# Load in environmental variables (stores Token)
-load_dotenv()
-TOKEN = os.getenv("DISCORD_TOKEN")
-
 # Check environment: Detect if running on cloud
 # 大多數雲端平台會自動設定一些變數，例如 Render 會設定 RENDER=true
 # 我們也可以自己在雲端設定一個 ENV=production
 IS_CLOUD = os.getenv('RENDER') == 'true' or os.getenv('ENV') == 'production'
+
+# Load in environmental variables (stores Token)
+load_dotenv()
+TOKEN = os.getenv("DISCORD_TOKEN")
+if not IS_CLOUD:
+    TEST_TOKEN = os.getenv("TEST_TOKEN")
+    print("Not on cloud, load test token")
+else:
+    TEST_TOKEN = None
 
 # Development server ID for slash commands
 DEVELOPMENT_SERVER_ID = int(os.getenv("DEVELOPMENT_SERVER_ID"))
@@ -73,6 +78,7 @@ else:
 # All for import
 __all__ = [
     "TOKEN",
+    "TEST_TOKEN",
     "IS_CLOUD",
     "DEVELOPMENT_SERVER_ID",
     "GUILD",
