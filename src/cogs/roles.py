@@ -167,13 +167,6 @@ class Roles(commands.Cog):
         if user.bot:
             return
         
-        emoji = reaction.emoji
-        guild = reaction.message.guild
-        channel = reaction.message.channel
-        if emoji not in guild.emojis:
-            await channel.send("I can't access that emoji")
-            return
-        
         roled = await self.colour_role_add_remove(reaction, user, add_remove=1)
         
         if not roled:
@@ -186,13 +179,6 @@ class Roles(commands.Cog):
         Logger.info(f"In server [{reaction.message.guild.name}] channel [{reaction.message.channel.name}], {user.display_name} removed a reaction to a message")
         Logger.info(f"@{user.display_name} removed: {reaction.emoji}")
         if user.bot:
-            return
-        
-        emoji = reaction.emoji
-        guild = reaction.message.guild
-        channel = reaction.message.channel
-        if emoji not in guild.emojis:
-            await channel.send("I can't access that emoji")
             return
         
         roled = await self.colour_role_add_remove(reaction, user, add_remove=0)

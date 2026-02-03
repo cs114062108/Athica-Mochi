@@ -22,30 +22,41 @@ GUILD_IDS = [DEVELOPMENT_SERVER_ID, TEST_SERVER_ID]
 GUILDS = [GUILD, TEST_GUILD]
 
 # -- May be sensitive --
-if not IS_CLOUD:
-    MY_SERVER_ID = int(os.getenv("MY_SERVER_ID"))
+MY_GUILD_IDS: list[int] = []
+MY_GUILDS: list[discord.Object] = []
+
+MY_SERVER_ID = os.getenv("MY_SERVER_ID")
+if MY_SERVER_ID:
+    MY_SERVER_ID = int(MY_SERVER_ID)
     MY_GUILD = discord.Object(id=MY_SERVER_ID)
-    DU_SERVER_ID = int(os.getenv("DU_SERVER_ID"))
+    MY_GUILD_IDS.append(MY_SERVER_ID)
+    MY_GUILDS.append(MY_GUILD)
+else:
+    MY_GUILD = None
+
+DU_SERVER_ID = os.getenv("DU_SERVER_ID")
+if DU_SERVER_ID:
+    DU_SERVER_ID = int(DU_SERVER_ID)
     DU_GUILD = discord.Object(id=DU_SERVER_ID)
-    CAT_SERVER_ID = int(os.getenv("CAT_SERVER_ID"))
+    MY_GUILD_IDS.append(DU_SERVER_ID)
+    MY_GUILDS.append(DU_GUILD)
+else:
+    DU_GUILD = None
+
+CAT_SERVER_ID = os.getenv("CAT_SERVER_ID")
+if CAT_SERVER_ID:
+    CAT_SERVER_ID = int(CAT_SERVER_ID)
     CAT_GUILD = discord.Object(id=CAT_SERVER_ID)
+    MY_GUILD_IDS.append(CAT_SERVER_ID)
+    MY_GUILDS.append(CAT_GUILD)
+else:
+    CAT_GUILD = None
 
-    MY_GUILD_IDS = [MY_SERVER_ID, DU_SERVER_ID, CAT_SERVER_ID]
-    MY_GUILDS = [MY_GUILD, DU_GUILD, CAT_GUILD]
-
-    print("Bot running on local")
+if MY_GUILDS:
     print(f"Before extend: {GUILD_IDS}")
     GUILD_IDS.extend(MY_GUILD_IDS)
     GUILDS.extend(MY_GUILDS)
     print(f"After extend: {GUILD_IDS}")
-else:
-    MY_SERVER_ID = None
-    MY_GUILD = None
-    DU_SERVER_ID = None
-    DU_GUILD = None
-    CAT_SERVER_ID = None
-    CAT_GUILD = None
-    print("Bot running on cloud")
 
 # -- Temp target channels --
 # Define specific channel ID
@@ -54,8 +65,10 @@ TARGET_CHANNEL_ID = int(os.getenv("TARGET_CHANNEL_ID"))
 # Welcome channel ID
 if not IS_CLOUD:
     WELCOME_CHANNEL_ID = int(os.getenv("WELCOME_CHANNEL_ID"))
+    print("Bot running on local")
 else:
     WELCOME_CHANNEL_ID = None
+    print("Bot running on cloud")
 
 # All for import
 __all__ = [
