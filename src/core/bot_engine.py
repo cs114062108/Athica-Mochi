@@ -94,6 +94,8 @@ class BotEngine(commands.Bot):
     @override
     async def on_message(self, message: discord.Message):
         """當有新訊息發生時觸發"""
+        in_guild = True
+        
         # 排除機器人自己的訊息，避免無窮迴圈
         if message.author == self.user:
             return
@@ -101,9 +103,9 @@ class BotEngine(commands.Bot):
         # 1. 判斷是否為個人私訊 (DM)
         if message.guild is None:
             Logger.info(f"收到來自 {message.author} 的私訊：{message.content}")
-            await message.author.send(f"Greetings {message.author.mention}! This is a reply in a personal chatroom!")
-            return # 處理完私訊後結束，不跑後續邏輯
-
+            await message.author.send(f"Greetings {message.author.mention}! This is a reply in a personal chatroom!", delete_after=0.1)
+            in_guild = False # 處理完私訊後結束，不跑後續邏輯
+        
         # 2. 判斷是否為特定頻道 (Specific Channel)
         if message.channel.id == TARGET_CHANNEL_ID:
             Logger.info(f"在指定頻道收到訊息：{message.content}")
@@ -112,18 +114,20 @@ class BotEngine(commands.Bot):
         # 3. 判斷是否為伺服器中的一般訊息 (Server-wide)
         else:
             Logger.info(f"在伺服器 [{message.guild.name}] 的頻道 [{message.channel.name}] 收到 {message.author.display_name} {message.author} 的訊息")
+            Logger.info(message.content)
             # 這裡可以實作全伺服器通用的功能，例如關鍵字偵測
-            if "help" in message.content.lower() and not("!help" in message.content.lower()):
-                await message.reply("Do you need help? Try using !help or !cmd to see the list of commands.")
-            
-            if message.content.lower().startswith("hello"):
-                #await message.channel.send(f"Hi there, {message.author.display_name}!")
-                await message.reply(f"**Hi** *there*, {message.author.mention}!")
-                await message.channel.send(f"I am ||**{self.user.display_name}**||! Nice to meet you!")
-        
+            if not message.author.bot:
+                if "help" in message.content.lower() and not("!help" in message.content.lower()):
+                    await message.reply("Do you need help? Try using !help or !cmd to see the list of commands.")
+                
+                if message.content.lower().startswith("hello"):
+                    #await message.channel.send(f"Hi there, {message.author.display_name}!")
+                    await message.reply(f"**Hi** *there*, {message.author.mention}!")
+                    await message.channel.send(f"I am ||**{self.user.display_name}**||! Nice to meet you!")
             
         # 確保指令 (如 !hello) 仍能被正確執行
-        await self.process_commands(message)
+        if in_guild:
+            await self.process_commands(message)
     
     # Pefix command error
     @override

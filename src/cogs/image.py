@@ -28,7 +28,7 @@ class Image(commands.Cog):
             return
         
         # Attachments
-        if message.attachments:
+        if message.attachments and not(message.author.bot):
             for attachment in message.attachments:
                 # Check if the content_type starts with 'image'
                 if attachment.content_type:
@@ -37,7 +37,6 @@ class Image(commands.Cog):
                         channel = message.channel
                         Logger.info(f"I see {message.author.display_name} uploaded an image: {attachment.filename}")
                         try:
-                            #await channel.send(file=attachment)
                             await channel.send(attachment.url)
                         except Exception as error:
                             Logger.warning(error)
@@ -48,6 +47,46 @@ class Image(commands.Cog):
             await message.channel.send("Nice sticker!")
     
     # --- Slash Commands ---
+    @app_commands.command(name="list_monster_images", description="List monster image files from local [image]")
+    @app_commands.guilds(*GUILDS)
+    async def list_monster_slash(self, interaction: discord.Interaction):
+        condition = await self.bot.is_owner(interaction.user)
+        if not condition:
+            interaction.response.send_message("You are not my developer!")
+            return
+        
+        await interaction.response.send_message("Developer, here are the list of the cat images:", ephemeral=True)
+        image_tab = [f"  {image_name}" for image_name in loader.list_image("monsters")]
+        image_name_tab = [f"  {image_name}" for image_name in loader.list_image_name("monsters")]
+        note = "Monster images:"
+        note_2 = "Monster images with only name:"
+        output = f"{note}\n" + "\n".join(image_tab) + "\n"*2 + f"{note_2}\n" + "\n".join(image_name_tab)
+        await interaction.followup.send(f"```\n{output}\n```", ephemeral=True)
+    
+    @app_commands.command(name="random_monster_image", description="Random monster image from local [image]")
+    @app_commands.guilds(*GUILDS)
+    async def random_monster_image(self, interaction: discord.Interaction):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer()
+        
+        image_paths = loader.list_image("monsters")
+        image_choice = random.choice(image_paths)
+        image_path = "monsters/" + image_choice
+        
+        try:
+            image = loader.load_image(image_path)
+            #image = resource_manager.get_image(image_path)
+            await interaction.channel.send("This is a random monster image!", file=image)
+            
+            index_str = image_choice.replace("sprite", "").replace(".png", "")
+            output = f"Sent image: {image_path}" + "\n" + f"Index: {index_str}"
+            await interaction.followup.send(output)
+            
+            await interaction.channel.send("This is a monster!", delete_after=0.5)
+        except Exception as error:
+            Logger.warning(f"Error sending image '{image_path}': {error}")
+            await interaction.followup.send(f"Error sending image: {image_path}")
+    
     @app_commands.command(name="list_cat_images", description="List cat image files from local [image]")
     @app_commands.guilds(*GUILDS)
     async def list_cat_slash(self, interaction: discord.Interaction):
@@ -82,7 +121,7 @@ class Image(commands.Cog):
             Logger.warning(f"Error sending image '{image_path}': {error}")
             await interaction.followup.send(f"Error sending image: {image_path}")
     
-    async def food_autocomplete(
+    async def cat_autocomplete(
         self, 
         interaction: discord.Interaction, 
         current: str
@@ -98,7 +137,7 @@ class Image(commands.Cog):
     @app_commands.command(name="cat_image", description="Random cat image from local [image]")
     @app_commands.guilds(*GUILDS)
     @app_commands.describe(image_path="The food you want to eat")
-    @app_commands.autocomplete(image_path=food_autocomplete)
+    @app_commands.autocomplete(image_path=cat_autocomplete)
     async def cat_image(self, interaction: discord.Interaction, image_path: str):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()

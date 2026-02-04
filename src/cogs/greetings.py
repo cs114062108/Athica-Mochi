@@ -34,8 +34,9 @@ class Greetings(commands.Cog):
         if message.author == self.bot.user:
             return
         
-        if self.bot.user.mentioned_in(message):
-            await message.reply(f"{message.author.mention}, did you just call me?")
+        if not message.author.bot:
+            if self.bot.user.mentioned_in(message):
+                await message.reply(f"{message.author.mention}, did you just call me?")
     
     # --- Prefix Commands ---
     @commands.command()
@@ -53,6 +54,14 @@ class Greetings(commands.Cog):
     @app_commands.guilds(*GUILDS)
     async def say_hello(self, interaction: discord.Interaction):
         await interaction.response.send_message("Hello world by a slash command from a cog!")
+
+    @app_commands.command(name="send_text", description="Send some text! [greetings]")
+    @app_commands.guilds(*GUILDS)
+    async def send_text(self, interaction: discord.Interaction, text: str):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer(ephemeral=True)
+        await interaction.channel.send(text)
+        await interaction.followup.send("Message sent!")
 
 
 async def setup(bot: commands.Bot):

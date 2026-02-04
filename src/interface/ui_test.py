@@ -77,9 +77,12 @@ class SubmissionDropdownView(AutoDisableView):
 
        
 class ArrayButtonsView(AutoDisableView):
-    def __init__(self, items_list: tuple | list, interact: Interaction, timeout: float | None = 180):
+    items_list: list[str]
+    
+    def __init__(self, items_list: list[str], interact: Interaction, timeout: float | None = 180):
         super().__init__(interact, timeout)
         
+        self.items_list = list(items_list)[:25] # Always slice to 25
         count = 0
         for item_name in items_list:
             # Count
@@ -90,12 +93,14 @@ class ArrayButtonsView(AutoDisableView):
             
             # Create a button instance for each item
             #label = f"Select {item_name}"
-            label = f"[{item_name}]"
+            #label = f"[{item_name}]"
+            label = item_name
+            index_str = str(count-1)
             
             button = discord.ui.Button(
                 label=label,
                 style=discord.ButtonStyle.primary,
-                custom_id=item_name # Use this to identify which button was clicked
+                custom_id=index_str # Use this to identify which button was clicked
             )
             
             # Point the button's click event to our callback function
@@ -106,7 +111,73 @@ class ArrayButtonsView(AutoDisableView):
 
     async def button_callback(self, interaction: discord.Interaction):
         # Retrieve which button was clicked via the custom_id
-        selected = interaction.data["custom_id"]
-        print(interaction.data)
-        await interaction.response.send_message(f"You picked: {selected}!")
+        try:
+            index_str = interaction.data["custom_id"]
+            index = int(index_str)
+            selected = self.items_list[index]
+            print(f"index = {index}")
+            print(interaction.data)
+            await interaction.response.send_message(f"You picked: {selected}!")
+        except Exception as error:
+            Logger.warning("Callback error!")
+            Logger.warning(type(error))
+            Logger.warning(str(error))
+            await interaction.response.send_message("Callback error")
+
+class PaginatorView(AutoDisableView):
+    data_list: list[str]
+    items_per_page: int
+    current_page: int
+    total_pages: int
+    
+    def __init__(self, data_list: list[str], interact: Interaction, timeout: float | None = 180, items_per_page: int = 5):
+        super().__init__(interact, timeout)
+        self.data_list = data_list
+        self.items_per_page = min(items_per_page, 20)
+        self.current_page = 0
+        self.total_pages = (len(data_list) - 1) // items_per_page + 1
+        
+        # Initialize the first set of buttons
+        self.update_buttons()
+
+    def update_buttons(self):
+        # 1. Clear existing dynamic buttons (but keep nav buttons)
+        self.clear_items()
+        
+        # 2. Calculate the slice of items for the current page
+        start = self.current_page * self.items_per_page
+        end = start + self.items_per_page
+        page_items = self.data_list[start:end]
+
+        # 3. Add dynamic data buttons
+        for item in page_items:
+            btn = discord.ui.Button(label=item, style=discord.ButtonStyle.blurple)
+            btn.callback = self.item_callback
+            self.add_item(btn)
+
+        # 4. Add Navigation Buttons (Back/Next)
+        prev_disabled = (self.current_page == 0)
+        if not prev_disabled:
+            prev_btn = discord.ui.Button(label="⬅️", style=discord.ButtonStyle.green, disabled=(self.current_page == 0))
+            prev_btn.callback = self.prev_page
+            self.add_item(prev_btn)
+
+        next_disabled = (self.current_page == self.total_pages - 1)
+        if not next_disabled:
+            next_btn = discord.ui.Button(label="➡️", style=discord.ButtonStyle.green, disabled=(self.current_page == self.total_pages - 1))
+            next_btn.callback = self.next_page
+            self.add_item(next_btn)
+
+    async def item_callback(self, interaction: discord.Interaction):
+        await interaction.response.send_message(f"You selected an item!", ephemeral=True)
+
+    async def prev_page(self, interaction: discord.Interaction):
+        self.current_page -= 1
+        self.update_buttons()
+        await interaction.response.edit_message(view=self)
+
+    async def next_page(self, interaction: discord.Interaction):
+        self.current_page += 1
+        self.update_buttons()
+        await interaction.response.edit_message(view=self)
     

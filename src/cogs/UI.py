@@ -26,7 +26,8 @@ class UIcog(commands.Cog):
         
         #callback_response = await interaction.response.send_message("You have two options:", view=view)
         #view.message = await interaction.channel.fetch_message(callback_response.message_id)
-        await view.send("You have two options:") # By me
+        #await view.send("You have two options:") # By me
+        await interaction.response.send_message("You have two options:", view=view)
         
         # wait until view is interacted or timeouted
         await view.wait()
@@ -46,16 +47,23 @@ class UIcog(commands.Cog):
     @app_commands.guilds(*GUILDS)
     async def submit_dropdown(self, interaction: Interaction):
         view = SubmissionDropdownView(interaction, timeout=60)
-        #await interaction.response.send_message("Do you want to submit:", view=view)
-        await view.send("Do you want to submit:")
+        await interaction.response.send_message("Do you want to submit:", view=view)
+        #await view.send("Do you want to submit:")
     
     @app_commands.command(name="arrays_button", description="Buttons based on array test [UI]")
     @app_commands.guilds(*GUILDS)
     async def array_buttons(self, interaction: Interaction, array_text: str):
         array = array_text.split()
         view = ArrayButtonsView(array, interaction, timeout=60)
-        #await interaction.response.send_message(f"You have {min(len(array), 25-1)} options:", view=view)
-        await view.send(f"You have {min(len(array), 25-1)} options:")
+        await interaction.response.send_message(f"You have {min(len(array), 25-1)} options:", view=view)
+        #await view.send(f"You have {min(len(array), 25-1)} options:")
+    
+    @app_commands.command(name="page_arrays_button", description="Paginator buttons based on array test [UI]")
+    @app_commands.guilds(*GUILDS)
+    async def page_array_buttons(self, interaction: Interaction, array_text: str):
+        array = array_text.split()
+        view = PaginatorView(array, interaction, timeout=60)
+        await interaction.response.send_message(f"You have {len(array)} options:", view=view)
     
     @app_commands.command(name="embed_test", description="Embed demo! [UI]")
     @app_commands.guilds(*GUILDS)
