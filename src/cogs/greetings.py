@@ -56,11 +56,18 @@ class Greetings(commands.Cog):
         await interaction.response.send_message("Hello world by a slash command from a cog!")
 
     @app_commands.command(name="send_text", description="Send some text! [greetings]")
+    @app_commands.describe(text="Message text to send", delete_after="Delete after seconds")
     @app_commands.guilds(*GUILDS)
-    async def send_text(self, interaction: discord.Interaction, text: str):
+    async def send_text(self, interaction: discord.Interaction, text: str, delete_after: int = 0):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer(ephemeral=True)
-        await interaction.channel.send(text)
+        
+        if delete_after > 0:
+            Logger.info(f"Will delete after {delete_after}")
+            await interaction.channel.send(text, delete_after=delete_after)
+        else:
+            await interaction.channel.send(text)
+        
         await interaction.followup.send("Message sent!")
 
 

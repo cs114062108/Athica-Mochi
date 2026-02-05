@@ -248,3 +248,6 @@ maintemp.py
 
 # youtube
 yt_dl.py
+
+# creds
+creds.json

@@ -251,8 +251,14 @@ if IS_CLOUD:
         return "The bot Athica Mochi is alive and running on Cloud!"
 
     def run_web():
+        """
         # 雲端平台會提供 PORT 變數
         port = int(os.environ.get("PORT", 8080))
+        app.run(host='0.0.0.0', port=port)
+        """
+        # Render 會自動注入 PORT 環境變數
+        port = int(os.environ.get("PORT", 10000))
+        # 必須使用 0.0.0.0 才能讓外部訪問
         app.run(host='0.0.0.0', port=port)
 
     def keep_alive():
@@ -263,7 +269,29 @@ else:
     def keep_alive():
         Logger.info("ℹ️ 偵測到本地環境，跳過 Keep-alive 伺服器。")
 # ----------------------------
-   
+
+# -- Start the bot --
+async def start_bot_with_retry(bot: BotEngine, token):
+    """
+    帶有重試機制的啟動函數，應對 429 Too Many Requests
+    """
+    retry_count = 0
+    max_retries = 5
+    backoff = [10, 30, 60, 120, 300] # 秒
+
+    while retry_count < max_retries:
+        try:
+            await bot.start(token)
+            break
+        except discord.errors.HTTPException as e:
+            if e.status == 429:
+                wait_time = backoff[min(retry_count, len(backoff)-1)]
+                Logger.warning(f"⚠️ 遭到 Discord 速率限制 (429)。嘗試更換 Region 或等待 {wait_time} 秒後重試...")
+                await asyncio.sleep(wait_time)
+                retry_count += 1
+            else:
+                raise e
+  
 # --- Run the bot ---
 async def main():
     # 執行環境判斷後的行為
@@ -277,7 +305,8 @@ async def main():
         token = TEST_TOKEN
     
     async with bot:
-        await bot.start(token)
+        #await bot.start(token) # Must be commented off
+        await start_bot_with_retry(bot, token)
 
 if __name__ == "__main__":
     if (TOKEN is not None) or (TEST_TOKEN is not None):

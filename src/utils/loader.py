@@ -3,6 +3,7 @@
 import discord
 from pathlib import Path
 import os
+import json
 from typing import TYPE_CHECKING
 
 # Audio
@@ -13,8 +14,18 @@ from .logger import Logger
 
 ASSETS_DIR = Path("assets")
 
+def load_data(path: str) -> dict:
+    Logger.info(f"Loading data: {path}")
+    direct_path = ASSETS_DIR / path
+    with open(direct_path, "r") as f:
+        data = json.load(f)
+    if not data:
+        Logger.error(f"Failed to load data: {path}")
+    return data
+
 # --- Audios ---
 AUDIO_ENDS: list[str] = [".wav", ".mp3"]
+
 def load_audio(name: str) -> FFmpegPCMAudio | None:
     audio_ends = AUDIO_ENDS
     for audio_end in audio_ends:
