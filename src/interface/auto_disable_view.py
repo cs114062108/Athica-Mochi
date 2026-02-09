@@ -46,9 +46,11 @@ class AutoDisableView(ui.View):
         else:
             await interaction.followup.send("Interaction has been responded, cannot send view properly", ephemeral=True)
     
-    async def on_timeout(self, auto_timeouted: bool = True):
+    async def on_timeout(self):
         Logger.info(f"{self.__class__.__name__} view timeout")
+        await self.disable_all()
         
+    async def disable_all(self):
         # Disable all buttons
         Logger.info("Disable view items")
         for item in self.children:
@@ -75,4 +77,4 @@ class AutoDisableView(ui.View):
     async def stop(self): # or else it will never timeout
         super().stop()
         Logger.info(f"{self.__class__.__name__} view stopped")
-        await self.on_timeout(auto_timeouted=False)
+        await self.disable_all()

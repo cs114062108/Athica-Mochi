@@ -8,6 +8,7 @@
              AutoDisableView: now it can edit from a specific message
 
 [2025/02/09] === Git Pushed === -- Monster Game Info
-             lalalalalala
+             AutoDisableView: added disable_all(self)
+             === Git Pushed === -- Fix cog loading, updated README.md
 
              abcdefghijklmnopqrstuvwxyz

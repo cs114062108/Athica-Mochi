@@ -35,13 +35,16 @@ class BotEngine(commands.Bot):
     async def on_ready(self):
         """當機器人成功連線時觸發"""
         # Load cogs
-        try:
-            for extension in self.initial_extensions:
+        Logger.info(f"Loading {len(self.initial_extensions)} cog files")
+        count = 0
+        for extension in self.initial_extensions:
+            try:
                 await self.load_extension(extension)
                 Logger.info(f"Loading extention: {extension}")
-            Logger.info(f"Loading {len(self.initial_extensions)} cog files")
-        except Exception as e:
-            Logger.warning(f"Error loading cogs: {e}")
+                count += 1
+            except Exception as e:
+                Logger.warning(f"Error loading '{extension}' cog: {e}")
+        Logger.info(f"Loaded {count}/{len(self.initial_extensions)} cog files")
         
         # Preparing Presence
         ready = discord.Activity(type=discord.ActivityType.listening, name="On preparing...")
