@@ -15,7 +15,7 @@ class AutoDisableView(ui.View):
     value: bool | None
     
     interact: Interaction # initial interaction
-    message: discord.Message | None # the message that the view is in
+    message: Message | None # the message that the view is in
     
     def __init__(self, interact: Interaction, timeout: float | None = 180):
         super().__init__(timeout=timeout)
@@ -46,7 +46,7 @@ class AutoDisableView(ui.View):
         else:
             await interaction.followup.send("Interaction has been responded, cannot send view properly", ephemeral=True)
     
-    async def on_timeout(self):
+    async def on_timeout(self, auto_timeouted: bool = True):
         Logger.info(f"{self.__class__.__name__} view timeout")
         
         # Disable all buttons
@@ -65,10 +65,14 @@ class AutoDisableView(ui.View):
             #await self.message.reply("View timeout")
         """
         
-        interaction = self.interact
-        await interaction.edit_original_response(view=self)
+        if not self.message:
+            interaction = self.interact
+            await interaction.edit_original_response(view=self)
+        else:
+            await self.message.edit(view=self)
     
     @override
     async def stop(self): # or else it will never timeout
         super().stop()
-        await self.on_timeout()
+        Logger.info(f"{self.__class__.__name__} view stopped")
+        await self.on_timeout(auto_timeouted=False)

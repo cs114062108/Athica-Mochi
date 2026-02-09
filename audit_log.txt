@@ -1,7 +1,13 @@
 [2025/02/04] StoreDataSheets(Cog): local test succeeded
-             lalalallaal
+             lalalalalala
 
 [2025/02/05] Try to deal with discord.errors.HTTPException: 429 Too Many Requests
              === Git Pushed === -- Try handle discord HTTPException 429 Too Many Requests
+
+[2025/02/06] created: MonsterCog(Cog), MonsterView(AutoDisableView), MonsterModal(Modal)
+             AutoDisableView: now it can edit from a specific message
+
+[2025/02/09] === Git Pushed === -- Monster Game Info
+             lalalalalala
 
              abcdefghijklmnopqrstuvwxyz

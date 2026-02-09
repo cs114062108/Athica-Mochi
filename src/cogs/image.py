@@ -52,7 +52,7 @@ class Image(commands.Cog):
     async def list_monster_slash(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
-            interaction.response.send_message("You are not my developer!")
+            await interaction.response.send_message("You are not my developer!")
             return
         
         await interaction.response.send_message("Developer, here are the list of the cat images:", ephemeral=True)
@@ -92,7 +92,7 @@ class Image(commands.Cog):
     async def list_cat_slash(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
-            interaction.response.send_message("You are not my developer!")
+            await interaction.response.send_message("You are not my developer!")
             return
         
         await interaction.response.send_message("Developer, here are the list of the cat images:", ephemeral=True)

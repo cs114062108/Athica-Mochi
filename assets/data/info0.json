@@ -1,0 +1,683 @@
+{
+  "monsters": [
+    {
+      "index": 1,
+      "name": "Pikachu",
+      "hp": 100,
+      "max_hp": 100,
+      "level": 25,
+      "sprite_path": "menu_sprites/menusprite1.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 6,
+          "name": "Vines",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 2,
+          "name": "Light",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Grass",
+      "evolve_level": 30,
+      "evolve_index": 2,
+      "effects": []
+    },
+    {
+      "index": 2,
+      "name": "Charizard",
+      "hp": 200,
+      "max_hp": 200,
+      "level": 36,
+      "sprite_path": "menu_sprites/menusprite2.png",
+      "attack": 60,
+      "defense": 60,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 6,
+          "name": "Bushing",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 2,
+          "name": "Beaming",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Grass",
+      "evolve_level": 60,
+      "evolve_index": 3,
+      "effects": []
+    },
+    {
+      "index": 3,
+      "name": "Blastoise",
+      "hp": 300,
+      "max_hp": 300,
+      "level": 32,
+      "sprite_path": "menu_sprites/menusprite3.png",
+      "attack": 75,
+      "defense": 75,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 6,
+          "name": "Evapor",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 2,
+          "name": "PhotonBeam",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Grass",
+      "evolve_level": -1,
+      "effects": []
+    },
+    {
+      "index": 4,
+      "name": "Venusaur",
+      "hp": 160,
+      "max_hp": 160,
+      "level": 30,
+      "sprite_path": "menu_sprites/menusprite4.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "MadClaw",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "DigAtYou",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Normal",
+      "effects": []
+    },
+    {
+      "index": 5,
+      "name": "Gengar",
+      "hp": 140,
+      "max_hp": 140,
+      "level": 28,
+      "sprite_path": "menu_sprites/menusprite5.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Bite",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "Claw",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "Beaking",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Normal",
+      "effects": []
+    },
+    {
+      "index": 6,
+      "name": "Dragonite",
+      "hp": 220,
+      "max_hp": 220,
+      "level": 40,
+      "sprite_path": "menu_sprites/menusprite6.png",
+      "attack": 60,
+      "defense": 60,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 3,
+          "name": "Splash",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 1,
+          "name": "Icicle",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Water",
+      "effects": []
+    },
+    {
+      "index": 7,
+      "name": "FireRodent",
+      "hp": 100,
+      "max_hp": 100,
+      "level": 25,
+      "sprite_path": "menu_sprites/menusprite7.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 5,
+          "name": "Spark",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 4,
+          "name": "Burn",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Fire",
+      "evolve_level": 30,
+      "evolve_index": 8,
+      "effects": []
+    },
+    {
+      "index": 8,
+      "name": "FlameLizard",
+      "hp": 200,
+      "max_hp": 200,
+      "level": 32,
+      "sprite_path": "menu_sprites/menusprite8.png",
+      "attack": 60,
+      "defense": 60,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 5,
+          "name": "Flame",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 4,
+          "name": "FireBall",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Fire",
+      "evolve_level": 60,
+      "evolve_index": 9,
+      "effects": []
+    },
+    {
+      "index": 9,
+      "name": "LavaDragon",
+      "hp": 300,
+      "max_hp": 300,
+      "level": 63,
+      "sprite_path": "menu_sprites/menusprite9.png",
+      "attack": 85,
+      "defense": 75,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 5,
+          "name": "LavaFlow",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 4,
+          "name": "VolcanicEruption",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Fire",
+      "effects": []
+    },
+    {
+      "index": 10,
+      "name": "Ratata",
+      "hp": 100,
+      "max_hp": 100,
+      "level": 25,
+      "sprite_path": "menu_sprites/menusprite10.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "MadClaw",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "PawAtYu",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Normal",
+      "evolve_level": 30,
+      "evolve_index": 11,
+      "effects": []
+    },
+    {
+      "index": 11,
+      "name": "Snakeke",
+      "hp": 220,
+      "max_hp": 220,
+      "level": 31,
+      "sprite_path": "menu_sprites/menusprite11.png",
+      "attack": 60,
+      "defense": 60,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "TailSwipe",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 7,
+          "name": "TwistChoke",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Normal",
+      "effects": []
+    },
+    {
+      "index": 12,
+      "name": "Dolfin",
+      "hp": 100,
+      "max_hp": 100,
+      "level": 25,
+      "sprite_path": "menu_sprites/menusprite12.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 3,
+          "name": "Splash",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 3,
+          "name": "Flow",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Water",
+      "evolve_level": 30,
+      "evolve_index": 13,
+      "effects": []
+    },
+    {
+      "index": 13,
+      "name": "Dorphon",
+      "hp": 200,
+      "max_hp": 200,
+      "level": 32,
+      "sprite_path": "menu_sprites/menusprite13.png",
+      "attack": 60,
+      "defense": 60,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 3,
+          "name": "Wave",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 3,
+          "name": "Current",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Water",
+      "evolve_level": 60,
+      "evolve_index": 14,
+      "effects": []
+    },
+    {
+      "index": 14,
+      "name": "Platasaurus",
+      "hp": 320,
+      "max_hp": 320,
+      "level": 66,
+      "sprite_path": "menu_sprites/menusprite14.png",
+      "attack": 80,
+      "defense": 80,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 3,
+          "name": "Chishima Kairyu",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 3,
+          "name": "Tsunami",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Water",
+      "effects": []
+    },
+    {
+      "index": 15,
+      "name": "GrassBeetle",
+      "hp": 100,
+      "max_hp": 100,
+      "level": 25,
+      "sprite_path": "menu_sprites/menusprite15.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 6,
+          "name": "Grass",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 6,
+          "name": "Grassing",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Grass",
+      "evolve_level": 30,
+      "evolve_index": 16,
+      "effects": []
+    },
+    {
+      "index": 16,
+      "name": "LadyBush",
+      "hp": 210,
+      "max_hp": 210,
+      "level": 32,
+      "sprite_path": "menu_sprites/menusprite16.png",
+      "attack": 60,
+      "defense": 60,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 6,
+          "name": "Bush",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 6,
+          "name": "Bushing",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Grass",
+      "effects": []
+    },
+    {
+      "index": 17,
+      "name": "Mochimeow",
+      "hp": 160,
+      "max_hp": 160,
+      "level": 30,
+      "sprite_path": "menu_sprites/menusprite17.png",
+      "attack": 50,
+      "defense": 50,
+      "skills": [
+        {
+          "anim": 7,
+          "name": "Scratch",
+          "power": 10,
+          "accuracy": 100
+        },
+        {
+          "anim": 2,
+          "name": "MeowAtU",
+          "power": 20,
+          "accuracy": 100
+        },
+        {
+          "anim": 8,
+          "name": "MeowOweow",
+          "power": 30,
+          "accuracy": 100
+        }
+      ],
+      "element": "Element.Mystery",
+      "effects": []
+    }
+  ],
+  "items": [
+    {
+      "index": 0,
+      "name": "Coins",
+      "count": 1,
+      "sprite_path": "ingame_ui/coin.png",
+      "game": 0,
+      "battle": 0
+    },
+    {
+      "index": 10,
+      "name": "Heal Potion",
+      "count": 1,
+      "sprite_path": "ingame_ui/potion.png",
+      "game": 1,
+      "battle": 1,
+      "effect": {
+        "hp": 20,
+        "attack": 0,
+        "defense": 0,
+        "duration": -1
+      }
+    },
+    {
+      "index": 11,
+      "name": "Power Potion",
+      "count": 1,
+      "sprite_path": "ingame_ui/potion.png",
+      "game": 0,
+      "battle": 1,
+      "effect": {
+        "hp": 0,
+        "attack": 20,
+        "defense": 0,
+        "duration": 5
+      }
+    },
+    {
+      "index": 12,
+      "name": "Shield Potion",
+      "count": 1,
+      "sprite_path": "ingame_ui/potion.png",
+      "game": 0,
+      "battle": 1,
+      "effect": {
+        "hp": 0,
+        "attack": 0,
+        "defense": 20,
+        "duration": 5
+      }
+    },
+    {
+      "index": 13,
+      "name": "High Heal",
+      "count": 1,
+      "sprite_path": "ingame_ui/potion.png",
+      "game": 1,
+      "battle": 1,
+      "effect": {
+        "hp": 80,
+        "attack": 0,
+        "defense": 0,
+        "duration": -1
+      }
+    },
+    {
+      "index": 14,
+      "name": "Mega Heal",
+      "count": 1,
+      "sprite_path": "ingame_ui/potion.png",
+      "game": 1,
+      "battle": 1,
+      "effect": {
+        "hp": 500,
+        "attack": 0,
+        "defense": 0,
+        "duration": -1
+      }
+    },
+    {
+      "index": 20,
+      "name": "Pokeball",
+      "count": 1,
+      "sprite_path": "ingame_ui/ball.png",
+      "game": 0,
+      "battle": 0
+    }
+  ],
+  "badword_replace": "potato",
+  "badwords": [
+    "fuck",
+    "fck",
+    "fk",
+    "fucck",
+    "shit",
+    "shiit",
+    "sht",
+    "ass",
+    "poop",
+    "poo",
+    "pee",
+    "juju",
+    "jibber",
+    "jiber",
+    "jiibber",
+    "jiiber",
+    "jiibr",
+    "jbber",
+    "jber",
+    "jbr",
+    "jibbur",
+    "jibur",
+    "jiibbur",
+    "jiibur",
+    "jbbur",
+    "jbur",
+    "steven"
+  ]
+}

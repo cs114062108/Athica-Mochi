@@ -14,13 +14,19 @@ from .logger import Logger
 
 ASSETS_DIR = Path("assets")
 
-def load_data(path: str) -> dict:
+INFO_JSON_PATH: str = ASSETS_DIR / "data/info0.json"
+
+def load_data(path: str, is_asset: bool = True) -> dict | None:
     Logger.info(f"Loading data: {path}")
-    direct_path = ASSETS_DIR / path
+    if is_asset:
+        direct_path = ASSETS_DIR / path
+    else:
+        direct_path = path
     with open(direct_path, "r") as f:
         data = json.load(f)
     if not data:
-        Logger.error(f"Failed to load data: {path}")
+        Logger.warning(f"Failed to load data: {path}")
+        return None
     return data
 
 # --- Audios ---

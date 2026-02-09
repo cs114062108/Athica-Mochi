@@ -19,7 +19,7 @@ else:
 
 # Google Sheets creds json
 GOOGLE_SHEETS_CREDS_JSON = os.getenv("GOOGLE_SHEETS_CREDS_JSON")
-
+MESSAGE_SPREADSHEET_NAME = os.getenv("MESSAGE_SPREADSHEET_NAME")
 
 # Development server ID for slash commands
 DEVELOPMENT_SERVER_ID = int(os.getenv("DEVELOPMENT_SERVER_ID"))
@@ -81,9 +81,11 @@ else:
 
 # All for import
 __all__ = [
+    "IS_CLOUD",
     "TOKEN",
     "TEST_TOKEN",
-    "IS_CLOUD",
+    "GOOGLE_SHEETS_CREDS_JSON",
+    "MESSAGE_SPREADSHEET_NAME",
     "DEVELOPMENT_SERVER_ID",
     "GUILD",
     "TEST_SERVER_ID",
