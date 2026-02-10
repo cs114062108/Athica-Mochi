@@ -14,6 +14,7 @@ My First Discord Bot
 - `DISCORD_TOKEN`
 - `DEVELOPMENT_SERVER_ID`
 - `TARGET_CHANNEL_ID`
+- `MESSAGE_SPREADSHEET_NAME`
 
 ## 雲端部署
 ### Render

@@ -39,8 +39,8 @@ class BotEngine(commands.Bot):
         count = 0
         for extension in self.initial_extensions:
             try:
-                await self.load_extension(extension)
                 Logger.info(f"Loading extention: {extension}")
+                await self.load_extension(extension)
                 count += 1
             except Exception as e:
                 Logger.warning(f"Error loading '{extension}' cog: {e}")

@@ -18,32 +18,7 @@ class Fun(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    # --- Event ---
-    """
-    @commands.Cog.listener()
-    async def on_reaction_add(self, reaction: discord.Reaction, user: User | Member):
-        Logger.info(f"In server [{reaction.message.guild.name}] channel [{reaction.message.channel.name}], @{user.display_name} reacted to a message")
-        Logger.info(f"@{user.display_name} added: {reaction.emoji}")
-        if user.bot:
-            return
-        
-        channel = reaction.message.channel
-        message = await channel.send(f"{user.mention} added: {reaction.emoji}")
-        await message.add_reaction(reaction.emoji)
-    """
-    
-    """
-    @commands.Cog.listener()
-    async def on_reaction_remove(self, reaction: discord.Reaction, user: User | Member):
-        Logger.info(f"In server [{reaction.message.guild.name}] channel [{reaction.message.channel.name}], {user.display_name} removed a reaction to a message")
-        Logger.info(f"@{user.display_name} removed: {reaction.emoji}")
-        if user.bot:
-            return
-        
-        channel = reaction.message.channel
-        await channel.send(f"{user.mention} removed: {reaction.emoji}")
-    """
-        
+    # --- Event ---    
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
         if message.author == self.bot.user:

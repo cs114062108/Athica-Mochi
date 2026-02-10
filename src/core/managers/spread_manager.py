@@ -1,0 +1,69 @@
+import os
+import json
+
+# API
+from src.data.api import *
+# Load
+from src.utils import loader
+# Logger
+from src.utils import Logger
+
+# Google Spreadsheat
+import gspread
+from google.oauth2.service_account import Credentials
+
+class SpreadManager():
+    scope: list[str]
+    creds: Credentials | None
+    client: gspread.Client | None
+    
+    def __init__(self):
+        self.scope = [
+            "https://www.googleapis.com/auth/spreadsheets",
+            "https://www.googleapis.com/auth/drive"
+        ]
+        self.creds = None
+        self.client = None
+        
+        # 初始化連線
+        try:
+            # 確保專案目錄下有 creds.json
+            #self.creds = Credentials.from_service_account_file('creds.json', scopes=self.scope)
+            
+            # If json is already loaded
+            if GOOGLE_SHEETS_CREDS_JSON:
+                creds_json = GOOGLE_SHEETS_CREDS_JSON
+                creds_dict = json.loads(creds_json)
+            else:
+                creds_dict = loader.load_data("creds.json", is_asset=False)
+            print(type(creds_dict))
+            self.creds = Credentials.from_service_account_info(creds_dict, scopes=self.scope)
+            self.client = gspread.authorize(self.creds)
+            Logger.info("✅ Google Sheets API connected!")
+        except Exception as e:
+            Logger.warning(f"❌ Google Sheets API connect error: {e}")
+    
+    def get_or_create_worksheet(self, spreadsheet_name: str, worksheet_name: str, headers: list[str]) -> gspread.Worksheet:
+        """根據伺服器 ID 取得或建立工作表"""
+        if not self.client:
+            return None
+        
+        try:
+            spread = self.client.open(spreadsheet_name)
+        except gspread.exceptions.SpreadsheetNotFound:
+            Logger.warning(f"❌ 找不到試算表：'{spreadsheet_name}'。請檢查名稱是否正確，且已分享權限給 Service Account。")
+            return None
+        except Exception as e:
+            Logger.warning(f"❌ 開啟試算表時發生未知錯誤: {e}")
+            return None
+
+        try:
+            # 嘗試取得以伺服器 ID 命名的分頁
+            return spread.worksheet(worksheet_name)
+        except gspread.exceptions.WorksheetNotFound:
+            # 若不存在，則建立新分頁並初始化欄位
+            new_sheet = spread.add_worksheet(title=worksheet_name, rows="1000", cols="26")
+            new_sheet.append_row(headers)
+            Logger.info(f"✅ Created new worksheet '{worksheet_name}' and added headers")
+            return new_sheet
+    

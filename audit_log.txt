@@ -4,11 +4,14 @@
 [2025/02/05] Try to deal with discord.errors.HTTPException: 429 Too Many Requests
              === Git Pushed === -- Try handle discord HTTPException 429 Too Many Requests
 
-[2025/02/06] created: MonsterCog(Cog), MonsterView(AutoDisableView), MonsterModal(Modal)
+[2025/02/06] Created: MonsterCog(Cog), MonsterView(AutoDisableView), MonsterModal(Modal)
              AutoDisableView: now it can edit from a specific message
 
 [2025/02/09] === Git Pushed === -- Monster Game Info
              AutoDisableView: added disable_all(self)
              === Git Pushed === -- Fix cog loading, updated README.md
+
+[2025/02/10] Created: SpreadManager()
+             === Git Pushed === -- Created SpreadManager
 
              abcdefghijklmnopqrstuvwxyz
