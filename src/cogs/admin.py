@@ -1,5 +1,5 @@
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 from discord.ext.commands import has_permissions, Context, CommandError, MissingPermissions
 from discord.utils import get
 from discord import User, Member
@@ -14,6 +14,8 @@ class Admin(commands.Cog):
     
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        # -- Start Background Tasks --
+        self.my_background_task.start()
         
     # --- Prefix commands ---
     @commands.command()
@@ -111,6 +113,30 @@ class Admin(commands.Cog):
     async def admin_error(self, ctx: Context, error):
         if isinstance(error, commands.MissingPermissions):
             await ctx.send("No! You are not an admin!")
+    
+    # --- Background Tasks ---
+    def cog_unload(self):
+        # Stop the task if the Cog is unloaded to prevent memory leaks
+        self.my_background_task.cancel()
+
+    @tasks.loop(minutes=5.0)
+    #@tasks.loop(seconds=5.0)
+    async def my_background_task(self):
+        Logger.info("I am running every 5 minutes!")
+        #Logger.info("I am running every 5 seconds!")
+        # Example: Updating a status or checking a database
+        channel = self.bot.get_channel(TARGET_CHANNEL_ID)
+        if channel:
+            self.my_task_count += 1
+            await channel.send(f"Periodic update check complete. {self.my_task_count} done!")
+
+    @my_background_task.before_loop
+    async def before_my_task(self):
+        # Very important: Wait until the bot is logged in before starting
+        self.my_task_count = 0
+        Logger.info("Waiting for ready!")
+        await self.bot.wait_until_ready()
+        Logger.info("Ready for task!")
     
         
 async def setup(bot: commands.Bot):

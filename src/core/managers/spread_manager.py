@@ -36,15 +36,15 @@ class SpreadManager():
                 creds_dict = json.loads(creds_json)
             else:
                 creds_dict = loader.load_data("creds.json", is_asset=False)
-            print(type(creds_dict))
+            #print(type(creds_dict))
             self.creds = Credentials.from_service_account_info(creds_dict, scopes=self.scope)
             self.client = gspread.authorize(self.creds)
             Logger.info("✅ Google Sheets API connected!")
         except Exception as e:
             Logger.warning(f"❌ Google Sheets API connect error: {e}")
     
-    def get_or_create_worksheet(self, spreadsheet_name: str, worksheet_name: str, headers: list[str]) -> gspread.Worksheet:
-        """根據伺服器 ID 取得或建立工作表"""
+    def get_or_create_worksheet(self, spreadsheet_name: str, worksheet_name: str, headers: list[str]) -> gspread.Worksheet | None:
+        """根據name取得或建立工作表"""
         if not self.client:
             return None
         

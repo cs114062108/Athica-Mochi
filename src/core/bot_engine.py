@@ -103,6 +103,10 @@ class BotEngine(commands.Bot):
         if message.author == self.user:
             return
 
+        # 排除對方也為機器人
+        if message.author.bot:
+            return
+        
         # 1. 判斷是否為個人私訊 (DM)
         if message.guild is None:
             Logger.info(f"收到來自 {message.author} 的私訊：{message.content}")

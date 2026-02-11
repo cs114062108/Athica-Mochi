@@ -14,4 +14,10 @@
 [2025/02/10] Created: SpreadManager()
              === Git Pushed === -- Created SpreadManager
 
+[2025/02/11] monster: set target channel, save in spreadsheet
+             roles: on_reaction_add/remove message delete_after=2
+             monster: added guild message count
+             monster_ui: guessing hint
+             === Git Pushed === -- Monster target channel, guessing hint
+
              abcdefghijklmnopqrstuvwxyz

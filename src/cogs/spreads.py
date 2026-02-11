@@ -27,9 +27,9 @@ class StoreDataSheets(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    # -- Helper --
+    # --- Spread Helpers ---
     @staticmethod
-    def get_or_create_worksheet(guild_id: str):
+    def get_or_create_worksheet(guild_id: str) -> gspread.Worksheet:
         """根據伺服器 ID 取得或建立工作表"""
         if not spread_manager.client:
             return None

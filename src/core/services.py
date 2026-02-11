@@ -1,3 +1,5 @@
+"""Manager Services"""
+
 from .managers import ResourceManager
 from .managers import SpreadManager
 

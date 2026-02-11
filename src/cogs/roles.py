@@ -171,7 +171,7 @@ class Roles(commands.Cog):
         
         if not roled:
             channel = reaction.message.channel
-            message = await channel.send(f"{user.mention} added: {reaction.emoji}")
+            message = await channel.send(f"{user.mention} added: {reaction.emoji}", delete_after=2)
             await message.add_reaction(reaction.emoji)
     
     @commands.Cog.listener("on_reaction_remove")
@@ -185,7 +185,7 @@ class Roles(commands.Cog):
         
         if not roled:
             channel = reaction.message.channel
-            await channel.send(f"{user.mention} removed: {reaction.emoji}")
+            await channel.send(f"{user.mention} removed: {reaction.emoji}", delete_after=2)
     
     # -- Function --
     async def colour_role_add_remove(self, reaction: discord.Reaction, user: User | Member, add_remove: int = 0) -> bool:

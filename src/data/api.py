@@ -17,9 +17,10 @@ if not IS_CLOUD:
 else:
     TEST_TOKEN = None
 
-# Google Sheets creds json
+# Google Sheets creds json, spreadsheet names
 GOOGLE_SHEETS_CREDS_JSON = os.getenv("GOOGLE_SHEETS_CREDS_JSON")
 MESSAGE_SPREADSHEET_NAME = os.getenv("MESSAGE_SPREADSHEET_NAME")
+MONSTER_SPREADSHEET_NAME = os.getenv("MONSTER_SPREADSHEET_NAME")
 
 # Development server ID for slash commands
 DEVELOPMENT_SERVER_ID = int(os.getenv("DEVELOPMENT_SERVER_ID"))
@@ -86,6 +87,7 @@ __all__ = [
     "TEST_TOKEN",
     "GOOGLE_SHEETS_CREDS_JSON",
     "MESSAGE_SPREADSHEET_NAME",
+    "MONSTER_SPREADSHEET_NAME",
     "DEVELOPMENT_SERVER_ID",
     "GUILD",
     "TEST_SERVER_ID",
