@@ -20,4 +20,10 @@
              monster_ui: guessing hint
              === Git Pushed === -- Monster target channel, guessing hint
 
+[2025/02/12] monster: Wild monster background task
+             Created: MonsterManager, contains spread_manager
+             SpreadManager: brief save user monster to spreads
+             definition Monster: # -- For this discord bot monster guessing game --
+             === Git Pushed === -- Brief wild monster task per 5 min
+
              abcdefghijklmnopqrstuvwxyz

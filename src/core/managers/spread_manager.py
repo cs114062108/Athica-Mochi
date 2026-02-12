@@ -10,6 +10,7 @@ from src.utils import Logger
 
 # Google Spreadsheat
 import gspread
+from gspread import Spreadsheet, Worksheet
 from google.oauth2.service_account import Credentials
 
 class SpreadManager():

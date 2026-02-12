@@ -1,5 +1,5 @@
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 from discord import app_commands
 from discord import User, Member, Interaction
 from discord.ext.commands import Context
@@ -21,6 +21,7 @@ from src.interface import MonsterView
 # Monster
 from src.data.info import MonsterInfo
 from src.utils import Monster
+from src.core.services import monster_manager
 
 # Spreadsheet
 from src.core.services import spread_manager
@@ -49,6 +50,8 @@ class MonsterCog(commands.Cog):
         Logger.info(f"target_channel_id_map = {self.target_channel_id_map}")
         # -- Guilds message count --
         self.guilds_message_count = {}
+        # -- Start Background Tasks --
+        self.wild_monster_task.start()
     
     # --- Spread Helpers ---
     @staticmethod
@@ -80,8 +83,14 @@ class MonsterCog(commands.Cog):
         if message.author.bot:
             return
         
-        # Count messages in each guild
+        # -- Count messages in each guild --
         guild_id = message.guild.id
+        # Check if the guild has monster target channel
+        if guild_id in self.target_channel_id_map:
+            Logger.info(f"Guild {guild_id} has monster target channel, count messages")
+        else:
+            Logger.info(f"Guild {guild_id} doesn't have monster target channel, ignore it")
+            return
         self.guilds_message_count[guild_id] = self.guilds_message_count.get(guild_id, 0) + 1
         output = json.dumps(self.guilds_message_count, indent=2)
         print(output)
@@ -101,7 +110,8 @@ class MonsterCog(commands.Cog):
             row = [str(guild_id), str(channel_id)]
             sheet.append_row(row)
             self.target_channel_id_map[guild_id] = channel_id
-            await interaction.followup.send("Now monsters will spawn in this channel of the server")
+            await interaction.followup.send("Now monsters will spawn in this channel of the server!")
+            Logger.info(f"Monster channel in guild {guild_id} has been set to {channel_id}")
         else:
             await interaction.followup.send("Monster channel in this server has already been set!")
     
@@ -139,9 +149,40 @@ class MonsterCog(commands.Cog):
         else:
             await interaction.followup.send(f"Error sending image or summoning monster")  
     
-    # -- Summon Monster Helper  
+    # --- Wild Monster Task ---
+    def cog_unload(self):
+        # Stop the task if the Cog is unloaded to prevent memory leaks
+        self.wild_monster_task.cancel()
+
+    @tasks.loop(minutes=5.0)
+    async def wild_monster_task(self):
+        Logger.info("Try spawning a wild monster every 5 minutes!")
+        # Spawn the wild monster if messsage of guild met expectations
+        for guild_id, channel_id in self.target_channel_id_map.items():
+            # Check guild message count
+            guild_message_count = self.guilds_message_count.get(guild_id, 0)
+            if guild_message_count >= 5 or (not(IS_CLOUD) and guild_message_count > 0):
+                Logger.info(f"Guild {guild_id} message count {guild_message_count} met expectations, try to spawn wild monster")
+                self.guilds_message_count[guild_id] = 0
+                # Get the target channel
+                channel = self.bot.get_channel(channel_id)
+                if channel:
+                    Logger.info(f"Channel '{channel}' found, ready to spawn the wild monster")
+                    # Spawn the wild monster
+                    await self.summon_monster(channel)
+                else:
+                    Logger.info(f"Channel {channel_id} not found, maybe it doesn't exist anymore")
+                    return
+    
+    @wild_monster_task.before_loop
+    async def before_my_task(self):
+        # Very important: Wait until the bot is logged in before starting
+        Logger.info("Waiting for ready!")
+        await self.bot.wait_until_ready()
+        Logger.info("Ready for monster task!")
+    
+    # -- Summon Monster Helper --
     async def summon_monster(self, channel: discord.TextChannel, summoned: bool = False) -> bool:
-        
         image_paths = loader.list_image("monsters")
         image_choice = random.choice(image_paths)
         image_path = "monsters/" + image_choice

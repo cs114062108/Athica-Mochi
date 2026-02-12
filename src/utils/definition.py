@@ -42,6 +42,10 @@ class Monster(TypedDict):
     effects: list[Effect]
     # Captured
     captured: bool # use as int
+    # -- For this discord bot monster guessing game --
+    wild: bool
+    guild: str
+    time: str
 
 class Item(TypedDict):
     index: int

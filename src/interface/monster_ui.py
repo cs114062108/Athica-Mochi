@@ -17,6 +17,7 @@ from src.interface import AutoDisableView
 # Monster
 from src.data.info import MonsterInfo
 from src.utils import Monster
+from src.core.services import monster_manager
 
 # -- Modal --
 # 1. Define the Modal
@@ -44,10 +45,12 @@ class MonsterModal(ui.Modal, title="Catch this monster!"):
     def __init__(self, view: MonsterView):
         super().__init__()
         self.view = view
-        # -- Set default --
+        # --- Set hint default ---
+        # -- Element --
         element_str: str = self.view.monster["element"]
         element_str = element_str.removeprefix("Element.")
         self.element_text.content = f"This is a **{element_str}** element monster!"
+        # -- Name Hint --
         name = self.view.name
         name_slice = name[2:-1]
         self.hint.default = name.replace(name_slice, "-"*len(name_slice))
@@ -113,6 +116,7 @@ class MonsterView(AutoDisableView):
         return name_valid
     
     async def check_name_valid(self, interaction: Interaction, name: str):
+        """Check if guess name is valid and save the monster"""
         cname = self.get_cname(name)
         response_str = ""
         # Check if caught
@@ -142,6 +146,10 @@ class MonsterView(AutoDisableView):
             response_str = f"Wrong name! This is not **{name}**!"
             Logger.info(response_str.replace("**", "'"))
         await interaction.response.send_message(f"{interaction.user.mention} {response_str}")
+        # Save monster
+        if name_valid:
+            user_name = interaction.user.name
+            #monster_manager.save_monster_to_work_sheet(user_name, self.monster)
     
     @ui.button(label="Catch me!", style=discord.ButtonStyle.primary)
     async def open_modal(self, interaction: discord.Interaction, button: ui.Button):
