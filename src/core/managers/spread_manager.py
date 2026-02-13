@@ -44,22 +44,47 @@ class SpreadManager():
         except Exception as e:
             Logger.warning(f"❌ Google Sheets API connect error: {e}")
     
-    def get_or_create_worksheet(self, spreadsheet_name: str, worksheet_name: str, headers: list[str]) -> gspread.Worksheet | None:
-        """根據name取得或建立工作表"""
+    def get_spreadsheet(self, spreadsheet_name: str) -> Spreadsheet:
+        """Get spreadsheet by name"""
         if not self.client:
             return None
         
         try:
             spread = self.client.open(spreadsheet_name)
+            return spread
         except gspread.exceptions.SpreadsheetNotFound:
-            Logger.warning(f"❌ 找不到試算表：'{spreadsheet_name}'。請檢查名稱是否正確，且已分享權限給 Service Account。")
+            Logger.warning(f"❌ Cannot find spreadsheet:'{spreadsheet_name}'。請檢查名稱是否正確，且已分享權限給 Service Account。")
             return None
         except Exception as e:
             Logger.warning(f"❌ 開啟試算表時發生未知錯誤: {e}")
             return None
+    
+    def get_worksheet(self, spreadsheet_name: str, worksheet_name: str) -> Worksheet | None:
+        """Get worksheet in spreadsheet"""
+        if not self.client:
+            return None
+        
+        spread = self.get_spreadsheet(spreadsheet_name)
+        if not spread:
+            return None
 
         try:
-            # 嘗試取得以伺服器 ID 命名的分頁
+            # 嘗試取得以name命名的分頁
+            return spread.worksheet(worksheet_name)
+        except gspread.exceptions.WorksheetNotFound:
+            Logger.warning(f"Worksheet named {worksheet_name} not found")   
+    
+    def get_or_create_worksheet(self, spreadsheet_name: str, worksheet_name: str, headers: list[str]) -> Worksheet | None:
+        """Get or create worksheet in spreadsheet"""
+        if not self.client:
+            return None
+        
+        spread = self.get_spreadsheet(spreadsheet_name)
+        if not spread:
+            return None
+
+        try:
+            # 嘗試取得以name命名的分頁
             return spread.worksheet(worksheet_name)
         except gspread.exceptions.WorksheetNotFound:
             # 若不存在，則建立新分頁並初始化欄位

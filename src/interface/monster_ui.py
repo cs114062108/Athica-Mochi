@@ -149,7 +149,7 @@ class MonsterView(AutoDisableView):
         # Save monster
         if name_valid:
             user_name = interaction.user.name
-            #monster_manager.save_monster_to_work_sheet(user_name, self.monster)
+            monster_manager.save_monster_to_worksheet(user_name, self.monster, interaction)
     
     @ui.button(label="Catch me!", style=discord.ButtonStyle.primary)
     async def open_modal(self, interaction: discord.Interaction, button: ui.Button):

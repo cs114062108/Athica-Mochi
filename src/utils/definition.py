@@ -45,6 +45,7 @@ class Monster(TypedDict):
     # -- For this discord bot monster guessing game --
     wild: bool
     guild: str
+    guild_id: int
     time: str
 
 class Item(TypedDict):
