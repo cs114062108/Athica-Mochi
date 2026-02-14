@@ -72,6 +72,31 @@ class MonsterCog(commands.Cog):
     
     # --- Events ---
     @commands.Cog.listener()
+    async def on_reaction_add(self, reaction: discord.Reaction, user: discord.User | discord.Member):
+        # Check if in not in guild
+        message = reaction.message
+        if not reaction.message.guild:
+            return
+        # Check if made by bot
+        if user == self.bot.user:
+            return
+        # Check if made by another bot
+        if user.bot:
+            return
+
+        # -- Count messages in each guild --
+        guild_id = message.guild.id
+        # Check if the guild has monster target channel
+        if guild_id in self.target_channel_id_map:
+            Logger.info(f"Guild {guild_id} has monster target channel, count messages")
+        else:
+            Logger.info(f"Guild {guild_id} doesn't have monster target channel, ignore it")
+            return
+        self.guilds_message_count[guild_id] = self.guilds_message_count.get(guild_id, 0) + 1
+        output = json.dumps(self.guilds_message_count, indent=2)
+        print(output)
+        
+    @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
         # Check if in not in guild
         if not message.guild:
@@ -134,10 +159,17 @@ class MonsterCog(commands.Cog):
     @app_commands.guilds(*GUILDS)
     @app_commands.guild_only()
     async def summon_monster_random(self, interaction: discord.Interaction):
+        # Check developer
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
             await interaction.response.send_message("You are not my developer!")
             return
+        
+        # Not target channel
+        if self.is_monster_target_channel(interaction):
+            await interaction.response.send_message("You shall not summon monster in the wild monster target channel!")
+            return
+        
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer(ephemeral=True)
         
@@ -165,7 +197,7 @@ class MonsterCog(commands.Cog):
         await interaction.followup.send(f"{user.mention} Last three monsters info:" + f"```\n{output}\n```")
         """
         
-        embed = discord.Embed(description="Your all monsters brief info:")
+        embed = discord.Embed(description="Your all monsters brief info:", color=discord.Colour.blue())
         embed.set_author(name=user.display_name, icon_url=user.display_avatar)
         # All monsters
         mons_emojis = []
@@ -193,7 +225,54 @@ class MonsterCog(commands.Cog):
         # Footer
         embed.set_footer(text="Page.")
         await interaction.followup.send(embed=embed)
+    
+    @app_commands.command(name="monsters_completion", description="Check out your monsters completion [monster]")
+    @app_commands.guilds(*GUILDS)
+    async def monsters_completion(self, interaction: discord.Interaction):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer()
         
+        # Read monster info
+        user = interaction.user
+        monsters_info = monster_manager.read_monsters_info(user.name)
+        
+        embed = discord.Embed(color=discord.Colour.blue())
+        embed.set_author(name=user.display_name, icon_url=user.display_avatar)
+        # Your completetion
+        your_mons_ids = []
+        for monster in monsters_info:
+            if monster["index"] not in your_mons_ids:
+                your_mons_ids.append(monster["index"])
+        your_mons_ids.sort()
+        mons_emojis = []
+        for mons_id in your_mons_ids:
+            mons_emoji = await self.get_mons_emoji_by_index(mons_id)
+            if mons_emoji: mons_emojis.append(f"{mons_emoji}")
+        value = "".join(mons_emojis)
+        embed.add_field(name="__**Your monsters collection**__", value=value, inline=False)
+        # Missing monsters
+        full_mons_ids = [i+1 for i in range(len(MonsterInfo.monsters))]
+        miss_mons_ids = [id for id in full_mons_ids if id not in your_mons_ids]
+        mons_emojis = []
+        for mons_id in miss_mons_ids:
+            mons_emoji = await self.get_mons_emoji_by_index(mons_id)
+            if mons_emoji: mons_emojis.append(f"{mons_emoji}")
+        value = "".join(mons_emojis)
+        embed.add_field(name="__**Missing monsters**__", value=value, inline=False)
+        complete_rate = len(your_mons_ids) / len(full_mons_ids) * 100
+        complete_rate = round(complete_rate, 1)
+        embed.description = f"Your monster completion: **{complete_rate}%**"
+        # Full completetion
+        #full_mons_ids = [i+1 for i in range(len(MonsterInfo.monsters))]
+        mons_emojis = []
+        for mons_id in full_mons_ids:
+            mons_emoji = await self.get_mons_emoji_by_index(mons_id)
+            if mons_emoji: mons_emojis.append(f"{mons_emoji}")
+        value = "".join(mons_emojis)
+        embed.add_field(name="__**Full monsters**__", value=value, inline=False)
+        # Send
+        await interaction.followup.send(embed=embed)
+    
     @app_commands.command(name="get_bot_emoji", description="Get all of bot's emojis [monster]")
     @app_commands.guilds(*GUILDS)
     async def get_bot_emoji(self, interaction: Interaction):
@@ -266,13 +345,6 @@ class MonsterCog(commands.Cog):
                 Logger.info(f"The wild monster '{monster_name}' appeared")
             monster_view.message = message
             
-            bot_emojis = await self.bot.fetch_application_emojis() or []
-            mons_emoji = None
-            for emoji in bot_emojis:
-                if emoji.name == f"menusprite{monster["index"]}":
-                    mons_emoji = emoji
-                    break
-            
             return True
         except Exception as error:
             Logger.warning(f"Error sending image or summoning monster '{image_path}': {error}")
@@ -287,6 +359,24 @@ class MonsterCog(commands.Cog):
                 mons_emoji = emoji
                 break
         return mons_emoji
+    
+    async def get_mons_emoji_by_index(self, monster_index: str):
+        bot_emojis = await self.bot.fetch_application_emojis() or []
+        mons_emoji = None
+        for emoji in bot_emojis:
+            if emoji.name == f"menusprite{monster_index}":
+                mons_emoji = emoji
+                break
+        return mons_emoji
+    
+    def is_monster_target_channel(self, interaction: Interaction) -> bool:
+        guild_id = interaction.guild_id
+        channel_id = interaction.channel_id
+        target_channel_id = self.target_channel_id_map.get(guild_id)
+        if target_channel_id:
+            if channel_id == target_channel_id:
+                return True
+        return False
         
 
 async def setup(bot: commands.Bot):
