@@ -12,6 +12,9 @@ import textwrap
 import traceback
 from contextlib import redirect_stdout
 
+# Warning Detect
+import warnings
+
 # API
 from src.data.api import *
 # Logger
@@ -51,7 +54,7 @@ class Eval(commands.Cog):
 
         body = cleanup_code(body)
         stdout = io.StringIO()
-        err = out = None
+        err = warn = out = None
 
         to_compile = f'async def func():\n{textwrap.indent(body, "  ")}'
 
@@ -71,43 +74,55 @@ class Eval(commands.Cog):
         try:
             exec(to_compile, env)
         except Exception as e:
-            err = await ctx.send(f'```py\n{e.__class__.__name__}: {e}\n```')
+            err = await ctx.send(f'```\n{e.__class__.__name__}: {e}\n```')
             return await ctx.message.add_reaction('\u2049')
 
         func = env['func']
         try:
-            with redirect_stdout(stdout):
-                ret = await func()
+            # This tells Python: "Treat RuntimeWarnings as actual Errors"
+            with warnings.catch_warnings(record=True) as w:
+                with redirect_stdout(stdout):
+                    ret = await func()
+                
+                # Deal with warning
+                if len(w) > 0:
+                    warning = w[-1]
+                    warning_type = warning.category.__name__ if warning.category else "No Category"
+                    Logger.info(f"{warning_type}: {warning.message}")
+                    warn = await ctx.send(f"```\n{warning_type}: {warning.message}\n```")
+                    
         except Exception as e:
             value = stdout.getvalue()
-            err = await ctx.send(f'```py\n{value}{traceback.format_exc()}\n```')
+            err = await ctx.send(f'```\n{value}{traceback.format_exc()}\n```')
         else:
-            value = stdout.getvalue()
-            if ret is None:
-                if value:
+            if not warn:
+                value = stdout.getvalue()
+                if ret is None:
+                    if value:
+                        try:
+                            out = await ctx.send(f'```\n{value}\n```')
+                        except:
+                            paginated_text = paginate(value)
+                            for page in paginated_text:
+                                if page == paginated_text[-1]:
+                                    out = await ctx.send(f'```\n{page}\n```')
+                                    break
+                                await ctx.send(f'```\n{page}\n```')
+                else:
                     try:
-                        
-                        out = await ctx.send(f'```py\n{value}\n```')
+                        out = await ctx.send(f'```\n{value}{ret}\n```')
                     except:
-                        paginated_text = paginate(value)
+                        paginated_text = paginate(f"{value}{ret}")
                         for page in paginated_text:
                             if page == paginated_text[-1]:
-                                out = await ctx.send(f'```py\n{page}\n```')
+                                out = await ctx.send(f'```\n{page}\n```')
                                 break
-                            await ctx.send(f'```py\n{page}\n```')
-            else:
-                try:
-                    out = await ctx.send(f'```py\n{value}{ret}\n```')
-                except:
-                    paginated_text = paginate(f"{value}{ret}")
-                    for page in paginated_text:
-                        if page == paginated_text[-1]:
-                            out = await ctx.send(f'```py\n{page}\n```')
-                            break
-                        await ctx.send(f'```py\n{page}\n```')
+                            await ctx.send(f'```\n{page}\n```')
 
         if out:
-            await ctx.message.add_reaction('\u2705')  # tick
+            await ctx.message.add_reaction('\u2705')  # check
+        elif warn:
+            await ctx.message.add_reaction('\u270A')  # fist
         elif err:
             await ctx.message.add_reaction('\u2049')  # x
         else:

@@ -65,6 +65,12 @@ class UIcog(commands.Cog):
         view = PaginatorView(array, interaction, timeout=60)
         await interaction.response.send_message(f"You have {len(array)} options:", view=view)
     
+    @app_commands.command(name="url_button_test", description="Url button! [UI]")
+    @app_commands.guilds(*GUILDS)
+    async def url_button(self, interaction: discord.Interaction):
+        view = UrlButtonView(interaction, timeout=60)
+        await interaction.response.send_message("This is the url button!", view=view)
+    
     @app_commands.command(name="embed_test", description="Embed demo! [UI]")
     @app_commands.guilds(*GUILDS)
     async def embed_test(self, interaction: discord.Interaction):
@@ -79,6 +85,7 @@ class UIcog(commands.Cog):
         embed.set_footer(text="This is the footer.")
         embed.set_image(url="https://klipy.com/gifs/limule")
         await interaction.response.send_message(embed=embed)
+    
     
 async def setup(bot: commands.Bot):
     await bot.add_cog(UIcog(bot))

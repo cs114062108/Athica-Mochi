@@ -180,4 +180,12 @@ class PaginatorView(AutoDisableView):
         self.current_page += 1
         self.update_buttons()
         await interaction.response.edit_message(view=self)
-    
+
+class UrlButtonView(AutoDisableView):
+    def __init__(self, interact: discord.Interaction, timeout: float | None = 180):
+        super().__init__(interact, timeout)
+        # Create a button that acts as a link
+        self.add_item(discord.ui.Button(
+            label="Play Wordle!", 
+            url="https://www.nytimes.com/games/wordle"
+        ))   

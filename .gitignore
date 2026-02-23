@@ -251,3 +251,6 @@ yt_dl.py
 
 # creds
 creds.json
+
+# vscode
+.vscode

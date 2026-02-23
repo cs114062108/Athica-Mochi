@@ -71,7 +71,7 @@ class StoreDataSheets(commands.Cog):
 
     @app_commands.command(name="read_data_from_spread", description="Read data from spreadsheet [spreads]")
     @app_commands.guilds(*GUILDS)
-    async def read_data_last_line(self, interaction: discord.Interaction):
+    async def read_data(self, interaction: discord.Interaction):
         if not spread_manager.client:
             await interaction.response.send_message("❌ API not set, feature unavailable.", ephemeral=True)
             return
