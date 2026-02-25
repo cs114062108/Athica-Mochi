@@ -38,21 +38,21 @@ class MonsterManager():
         return monster
     
     # --- Spread Helpers ---
-    def get_or_create_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
+    async def get_or_create_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
         """Get or create worksheet"""
         if not self.spread_manager.client:
             return None
         
-        return self.spread_manager.get_or_create_worksheet(self.spreadsheet_name, worksheet_name, headers)
+        return await self.spread_manager.get_or_create_worksheet(self.spreadsheet_name, worksheet_name, headers)
     
-    def get_worksheet(self, worksheet_name: str) -> Worksheet | None:
+    async def get_worksheet(self, worksheet_name: str) -> Worksheet | None:
         """Get worksheet"""
         if not self.spread_manager.client:
             return None
         
-        return self.spread_manager.get_worksheet(self.spreadsheet_name, worksheet_name)
+        return await self.spread_manager.get_worksheet(self.spreadsheet_name, worksheet_name)
     
-    def save_monster_to_worksheet(self, user_name: str, monster: Monster, interaction: Interaction) -> bool:
+    async def save_monster_to_worksheet(self, user_name: str, monster: Monster, interaction: Interaction) -> bool:
         # Prepare Monster
         Logger.info(f"Preparing monster {monster["name"]} info to save..")
         captured = 1 if IS_CLOUD else 0
@@ -66,7 +66,7 @@ class MonsterManager():
         Logger.info(f"Preparing user {user_name} monster sheet...")
         worksheet_name = str(user_name)
         headers = [key for key in monster.keys() if key not in except_keys]
-        sheet = self.get_or_create_worksheet(worksheet_name, headers)
+        sheet = await self.get_or_create_worksheet(worksheet_name, headers)
         if not sheet:
             Logger.warning("Error getting sheet, can not save monster")
             return
@@ -75,9 +75,11 @@ class MonsterManager():
         sheet.append_row(monster_row)
         Logger.info("Saved!")
     
-    def read_monsters_info(self, user_name: str) -> list[Monster]:
-        sheet = self.get_worksheet(user_name)
+    async def read_monsters_info(self, user_name: str) -> list[Monster]:
+        sheet = await self.get_worksheet(user_name)
         if not sheet:
             return []
+        Logger.info("Getting all monsters records...")
         monster_rows = sheet.get_all_records()
+        Logger.info("Got all monster records")
         return monster_rows

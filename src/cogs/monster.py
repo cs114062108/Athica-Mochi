@@ -37,11 +37,15 @@ class MonsterCog(commands.Cog):
     # Guilds message count
     guilds_message_count: dict[int, int]
     
+    # Bot Emojis
+    bot_emojis: list[discord.Emoji]
+    bot_emojis_got: bool
+    
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         # -- Target Channel IDs --
         self.target_channel_id_map = {}
-        sheet = self.get_channel_work_sheet()
+        sheet = self.sync_get_channel_work_sheet()
         rows = sheet.get_all_records()
         for row in rows:
             key = row["guild_id"]
@@ -52,10 +56,24 @@ class MonsterCog(commands.Cog):
         self.guilds_message_count = {}
         # -- Start Background Tasks --
         self.wild_monster_task.start()
+        # -- Bot Emojis --
+        self.bot_emojis = []
+        self.bot_emojis_got = False
     
     # --- Spread Helpers ---
     @staticmethod
-    def get_or_create_worksheet(worksheet_name: str, headers: list[str]) -> Worksheet:
+    def sync_get_or_create_worksheet(worksheet_name: str, headers: list[str]) -> Worksheet:
+        """取得或建立工作表 (sync)"""
+        if not spread_manager.client:
+            return None
+        
+        # 請確保在環境變數或這裡填入正確的試算表名稱
+        spreadsheet_name = MONSTER_SPREADSHEET_NAME
+        
+        return spread_manager.sync_get_or_create_worksheet(spreadsheet_name, worksheet_name, headers)
+    
+    @staticmethod
+    async def get_or_create_worksheet(worksheet_name: str, headers: list[str]) -> Worksheet:
         """取得或建立工作表"""
         if not spread_manager.client:
             return None
@@ -63,12 +81,17 @@ class MonsterCog(commands.Cog):
         # 請確保在環境變數或這裡填入正確的試算表名稱
         spreadsheet_name = MONSTER_SPREADSHEET_NAME
         
-        return spread_manager.get_or_create_worksheet(spreadsheet_name, worksheet_name, headers)
+        return await spread_manager.get_or_create_worksheet(spreadsheet_name, worksheet_name, headers)
     
-    def get_channel_work_sheet(self) -> Worksheet:
+    def sync_get_channel_work_sheet(self) -> Worksheet:
         worksheet_name = "target_channel_map"
         headers = ["guild_id", "channel_id"]
-        return self.get_or_create_worksheet(worksheet_name, headers)
+        return self.sync_get_or_create_worksheet(worksheet_name, headers)
+    
+    async def get_channel_work_sheet(self) -> Worksheet:
+        worksheet_name = "target_channel_map"
+        headers = ["guild_id", "channel_id"]
+        return await self.get_or_create_worksheet(worksheet_name, headers)
     
     # --- Events ---
     @commands.Cog.listener()
@@ -131,7 +154,7 @@ class MonsterCog(commands.Cog):
         guild_id = interaction.guild_id
         channel_id = interaction.channel_id
         if not self.target_channel_id_map.get(guild_id):
-            sheet = self.get_channel_work_sheet()
+            sheet = await self.get_channel_work_sheet()
             row = [str(guild_id), str(channel_id)]
             sheet.append_row(row)
             self.target_channel_id_map[guild_id] = channel_id
@@ -189,7 +212,7 @@ class MonsterCog(commands.Cog):
         
         # Read monster info
         user = interaction.user
-        monsters_info = monster_manager.read_monsters_info(user.name)
+        monsters_info = await monster_manager.read_monsters_info(user.name)
         
         """
         last_three_monsters_info = monsters_info[:3]
@@ -200,27 +223,34 @@ class MonsterCog(commands.Cog):
         embed = discord.Embed(description="Your all monsters brief info:", color=discord.Colour.blue())
         embed.set_author(name=user.display_name, icon_url=user.display_avatar)
         # All monsters
+        Logger.info("Getting emojis...")
         mons_emojis = []
         for monster in monsters_info:
             mons_emoji = await self.get_mons_emoji(monster)
             if mons_emoji: mons_emojis.append(f"{mons_emoji}")
         value = "".join(mons_emojis)
+        Logger.info("Got emojis, adding field...")
         embed.add_field(name="__**All your monsters**__", value=value, inline=False)
+        Logger.info("Field added")
         # Captured monsters
+        Logger.info("Getting emojis...")
         mons_emojis = []
         for monster in monsters_info:
             if monster["captured"]:
                 mons_emoji = await self.get_mons_emoji(monster)
                 if mons_emoji: mons_emojis.append(f"{mons_emoji}")
         value = "".join(mons_emojis)
+        Logger.info("Got emojis")
         embed.add_field(name="__**Your captured monsters**__", value=value, inline=False)
         # Wild monsters
+        Logger.info("Getting emojis...")
         mons_emojis = []
         for monster in monsters_info:
             if (monster["captured"] and monster["wild"]) or (not(IS_CLOUD) and monster["wild"]):
                 mons_emoji = await self.get_mons_emoji(monster)
                 if mons_emoji: mons_emojis.append(f"{mons_emoji}")
         value = "".join(mons_emojis)
+        Logger.info("Got emojis")
         embed.add_field(name="__**Your captured wild monsters**__", value=value, inline=False)
         # Footer
         embed.set_footer(text="Page.")
@@ -234,7 +264,7 @@ class MonsterCog(commands.Cog):
         
         # Read monster info
         user = interaction.user
-        monsters_info = monster_manager.read_monsters_info(user.name)
+        monsters_info = await monster_manager.read_monsters_info(user.name)
         
         embed = discord.Embed(color=discord.Colour.blue())
         embed.set_author(name=user.display_name, icon_url=user.display_avatar)
@@ -251,7 +281,7 @@ class MonsterCog(commands.Cog):
         value = "".join(mons_emojis)
         embed.add_field(name="__**Your monsters collection**__", value=value, inline=False)
         # Missing monsters
-        full_mons_ids = [i+1 for i in range(len(MonsterInfo.monsters))]
+        full_mons_ids = [i+1 for i in range(len(MonsterInfo.monsters)-1)]
         miss_mons_ids = [id for id in full_mons_ids if id not in your_mons_ids]
         mons_emojis = []
         for mons_id in miss_mons_ids:
@@ -277,12 +307,18 @@ class MonsterCog(commands.Cog):
     @app_commands.guilds(*GUILDS)
     async def get_bot_emoji(self, interaction: Interaction):
         await interaction.response.send_message("Here are the bot's emos, if it has any")
-        bot_emojis = await self.bot.fetch_application_emojis() or []
-        print(f"Bot emojis = {bot_emojis}")
+        if not self.bot_emojis_got:
+            Logger.info("Bot emojis not loaded, getting...")
+            self.bot_emojis = await self.bot.fetch_application_emojis() or []
+            Logger.info("Got bot emojis")
+            self.bot_emojis_got = True
+        else:
+            Logger.info("Bot emojis already got")
+        #print(f"Bot emojis = {self.bot_emojis}")
         message = await interaction.channel.send("Bot emos")
-        for emoji in bot_emojis:
+        for emoji in self.bot_emojis:
             await message.add_reaction(emoji)
-            print(emoji.name, emoji.id)
+            #print(emoji.name, emoji.id)
     
     # --- Wild Monster Task ---
     def cog_unload(self):
@@ -352,21 +388,13 @@ class MonsterCog(commands.Cog):
         return False
     
     async def get_mons_emoji(self, monster: Monster):
-        bot_emojis = await self.bot.fetch_application_emojis() or []
         mons_emoji = None
-        for emoji in bot_emojis:
-            if emoji.name == f"menusprite{monster["index"]}":
-                mons_emoji = emoji
-                break
+        mons_emoji = await resource_manager.get_emoji(f"menusprite{monster["index"]}")
         return mons_emoji
     
     async def get_mons_emoji_by_index(self, monster_index: str):
-        bot_emojis = await self.bot.fetch_application_emojis() or []
         mons_emoji = None
-        for emoji in bot_emojis:
-            if emoji.name == f"menusprite{monster_index}":
-                mons_emoji = emoji
-                break
+        mons_emoji = await resource_manager.get_emoji(f"menusprite{monster_index}")
         return mons_emoji
     
     def is_monster_target_channel(self, interaction: Interaction) -> bool:

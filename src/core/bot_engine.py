@@ -3,6 +3,11 @@ from discord.ext import commands
 import os
 from typing import override
 
+"""
+For resource_manager to get bot's emojis, stickers, sounds
+"""
+from src.core.services import resource_manager
+
 # API
 from src.data.api import *
 # Logger
@@ -17,6 +22,10 @@ class BotEngine(commands.Bot):
     
     def __init__(self, intents: discord.Intents, guilds: list[discord.Object] | None, guild: discord.Object | None = None):
         super().__init__(command_prefix='!', intents=intents)
+        
+        # For resource_manager to get bot's emojis, stickers, sounds
+        resource_manager.pass_bot(self)
+        
         # My guilds
         self.guild = guild
         if guilds is not None:

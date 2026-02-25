@@ -29,7 +29,23 @@
 [2025/02/13] monster: Brief showing monster command
              === Git Pushed === -- Brief monster saving, show monster by emoji in embed test
 
-[2025/02/13] === Git Pushed === -- Brief monster showing completion, reaction made will count too           
+[2025/02/13] === Git Pushed === -- Brief monster showing completion, reaction made will count too
+             lalalalalala
+
+[2025/02/23] === Git Pushed === -- !eval detect RuntimeWarning, brief /help app command
              lalalalalala
              
+[2025/02/24] fun.py: Fun() Use aiohttp asynchronously get joke
+             voice.py: VoiceCog() join, move, leave voice_channel
+
+[2025/02/25] spread_manager: Use asycio loop run_in_executer() to deal with synchronous gspread functions
+             spreads.py: implied
+             monster.py: implied
+             monster_manager: save read monster info implied
+             monster_ui.py: implied
+             (Thought): Use resource_manager to get bot emojis and store
+             ResourceManager: get bot emojis and store
+             monster.py: implied
+             === Git Pushed === -- Replace synchronous functions with asynchronous ones or deal with it asynchronously
+
              abcdefghijklmnopqrstuvwxyz

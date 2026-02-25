@@ -29,7 +29,7 @@ class StoreDataSheets(commands.Cog):
 
     # --- Spread Helpers ---
     @staticmethod
-    def get_or_create_worksheet(guild_id: str) -> gspread.Worksheet:
+    async def get_or_create_worksheet(guild_id: str) -> gspread.Worksheet:
         """根據伺服器 ID 取得或建立工作表"""
         if not spread_manager.client:
             return None
@@ -38,7 +38,7 @@ class StoreDataSheets(commands.Cog):
         spreadsheet_name = MESSAGE_SPREADSHEET_NAME
         headers = ["User_Name", "Time", "Content"]
         
-        return spread_manager.get_or_create_worksheet(spreadsheet_name, guild_id, headers)
+        return await spread_manager.get_or_create_worksheet(spreadsheet_name, guild_id, headers)
     
     # --- Slash Commands ---
     @app_commands.command(name="save_data_to_spread", description="Store message data to spreadsheet [spreads]")
@@ -57,7 +57,7 @@ class StoreDataSheets(commands.Cog):
             #sheet = self.client.open("你的試算表名稱").get_worksheet(0)
             #sheet = self.client.open("discord-bot-message-data").get_worksheet(0)
             guild_id = str(interaction.guild_id) if interaction.guild_id else str(interaction.user.id)
-            sheet = self.get_or_create_worksheet(guild_id)
+            sheet = await self.get_or_create_worksheet(guild_id)
             
             # 準備存入的資料：user id, user name, time, content
             row = [str(interaction.user), str(interaction.created_at), content]
@@ -83,14 +83,14 @@ class StoreDataSheets(commands.Cog):
             #sheet = self.client.open("你的試算表名稱").get_worksheet(0)
             #sheet = self.client.open("discord-bot-message-data").get_worksheet(0)
             guild_id = str(interaction.guild_id) if interaction.guild_id else str(interaction.user.id)
-            sheet = self.get_or_create_worksheet(guild_id)
+            sheet = await self.get_or_create_worksheet(guild_id)
             
             #rows = sheet.get_all_values()
             rows = sheet.get_all_records() # 這會自動根據第一行欄位名稱轉成字典格式
             if not rows:
                 await interaction.response.send_message("No recent data")
                 return
-            print(f"rows = {rows}")
+            #print(f"rows = {rows}")
             data: list[dict[str, str]] = []
             msg_strs: list[str] = []
             user = interaction.user
@@ -100,7 +100,7 @@ class StoreDataSheets(commands.Cog):
                     data.append(row)
                     content = row["Content"]
                     msg_strs.append(f"**{user.display_name}**: {content}")
-            print(f"data = {data}")
+            #print(f"data = {data}")
             
             output = json.dumps(data, indent=2)
             await interaction.followup.send("All stored data: \n" + f"```\n{output}\n```" + "\n")

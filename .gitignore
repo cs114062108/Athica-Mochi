@@ -254,3 +254,6 @@ creds.json
 
 # vscode
 .vscode
+
+# Audio
+voice.py

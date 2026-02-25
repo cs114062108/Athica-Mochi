@@ -27,7 +27,7 @@ class Help(commands.Cog):
             description="以下是目前所有已註冊的斜線指令，系統會自動更新：",
             color=0x3498db  # 藍色
         )
-        
+
         bot_user = self.bot.user
         if bot_user.avatar:
             embed.set_thumbnail(url=self.bot.user.avatar.url)
@@ -45,13 +45,14 @@ class Help(commands.Cog):
         for cmd in all_commands:
             # 獲取 Cog 的名稱
             # cmd.binding 通常是指向 Cog 實例
-            cog_name = "一般指令"
+            cog_name = "No category"
             if hasattr(cmd, "binding") and cmd.binding:
-                cog_name = cmd.binding.__class__.__name__
+                cog_name: str = cmd.binding.__class__.__name__
+                cog_name = cog_name.replace("Cog", "").replace("cog", "")
             
             # 格式化指令為可點擊連結語法: </name:id>
             # 如果抓不到 ID (例如尚未同步)，則回退到普通 Markdown
-            cmd_name = cmd.name.replace("Cog", "").replace("cog", "")
+            cmd_name = cmd.name
             cmd_id = cmd.id if hasattr(cmd, "id") else None
             cmd_mention = f"</{cmd_name}:{cmd_id}>" if cmd_id else f"`/{cmd_name}`"
             cmd_entry = f"{cmd_mention}: {cmd.description}"

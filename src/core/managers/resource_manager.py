@@ -1,4 +1,6 @@
 import discord as dc
+from discord.ext.commands import Bot
+
 from src.utils import loader
 from src.utils import Logger
 
@@ -10,8 +12,60 @@ class ResourceManager:
     def __init__(self) -> None:
         self._images: dict[str, dc.File] = {}
         self._sounds: dict[str, dc.FFmpegPCMAudio] = {}
+        self._emojis: dict[str, dc.Emoji] = {}
+        # -- Bot emojis, stickers, sounds, etc --
+        self.bot: Bot | None = None
+        self.bot_emojis: list[dc.Emoji] = []
+        self.bot_emojis_got: bool = False
     
-    def get_image(self, path: str) -> dc.File | None:
+    def pass_bot(self, bot: Bot):
+        """Pass the bot to resource_manager"""
+        self.bot = bot
+        if self.bot is not None:
+            Logger.info(f"Bot {self.bot.__class__.__name__} passed to resource_manager")
+        else:
+            Logger.warning("Error passing bot")
+    
+    async def _get_bot_emojis(self):
+        """Get all of bot's emojis"""
+        if self.bot_emojis_got:
+            Logger.info("Bot emojis already got!")
+            return
+        
+        if isinstance(self.bot, Bot):
+            Logger.info("Getting all of bot's emojis")
+            self.bot_emojis = await self.bot.fetch_application_emojis() or []
+            Logger.info("Got all bot's emojis")
+            self.bot_emojis_got = True
+        else:
+            Logger.warning("Bot is not Bot")
+    
+    async def _get_bot_emoji(self, emoji_name: str) -> dc.Emoji | None:
+        await self._get_bot_emojis()
+        Logger.info(f"Getting emoji: {emoji_name}")
+        bot_emoji = None
+        for emoji in self.bot_emojis:
+            if emoji.name == emoji_name:
+                bot_emoji = emoji
+                Logger.info(f"Got emoji: {emoji_name}")
+                break
+        else:
+            Logger.warning(f"Failed getting emoji: {emoji_name}")
+        return bot_emoji
+    
+    async def get_emoji(self, emoji_name: str) -> dc.Emoji | None:
+        """Get emoji async"""
+        if emoji_name not in self._emojis:
+            emoji = await self._get_bot_emoji(emoji_name)
+            if emoji:
+                self._emojis[emoji_name] = emoji
+            else:
+                return None
+        Logger.info(f"Emoji already loaded: {emoji_name}")
+        return self._emojis[emoji_name]
+    
+    def get_image(self, path: str) -> dc.File | None: # Will not work twice cause dc.File will be closed
+        """Get image"""
         if path not in self._images:
             image = loader.load_image(path)
             if image:

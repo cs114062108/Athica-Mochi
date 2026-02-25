@@ -3,8 +3,11 @@ from discord.ext import commands
 from discord import app_commands
 from discord import User, Member
 from discord.ext.commands import Context
-import requests
 import random
+
+# Get joke
+import requests
+import aiohttp
 
 # API
 from src.data.api import *
@@ -14,9 +17,15 @@ from src.utils import Logger
 class Fun(commands.Cog):
     """Fun cog"""
     bot: commands.Bot
+    # -- For joke get --
+    session: aiohttp.ClientSession
     
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        # -- For joke get --
+        # 建立一個 ClientSession 來發送請求
+        # 在實際開發中，建議將 session 存放在 Bot 實例中重複使用，效率更高
+        self.session = None
 
     # --- Event ---    
     @commands.Cog.listener()
@@ -49,19 +58,6 @@ class Fun(commands.Cog):
                     await message.channel.send(f"## {message.author.mention} Don't you dare send `'{badword}'` again, otherwise there will be consequences!!")
     
     # --- Prefix Commands ---
-    @commands.command()
-    async def joke(self, ctx: commands.Context):
-        """Random joke, from api calling"""
-        response = requests.get('https://official-joke-api.appspot.com/random_joke')
-        parsed: dict[str, object] = response.json()
-        Logger.info(response.json())
-        setup = parsed.get("setup") or "Setup not found"
-        punchline = parsed.get("punchline") or "Punch line not found"
-        
-        async with ctx.typing():
-            await ctx.send(setup)
-            await ctx.send(punchline)
-    
     @commands.command()
     async def add(self, ctx: commands.Context, left: int, right: int):
         """Adds two numbers together."""
@@ -110,6 +106,56 @@ class Fun(commands.Cog):
         else:
             await ctx.send(f'{member.mention} joined {discord.utils.format_dt(member.joined_at)}')
     
+    @commands.command()
+    async def joke(self, ctx: commands.Context):
+        """Random joke, from api calling"""
+        setup, punchline = self.get_joke_sync()
+        
+        async with ctx.typing():
+            await ctx.send(setup)
+            await ctx.send(punchline)
+    
+    # -- Get joke helper --
+    @staticmethod
+    def get_joke_sync() -> tuple[str, str]:
+        """synchronously return (setup, punchline)"""
+        url = "https://official-joke-api.appspot.com/random_joke"
+        response: requests.models.Response = requests.get(url)
+        parsed: dict[str, str] = response.json()
+        Logger.info(f"Successfully got joke: {parsed}")
+        setup = parsed.get("setup") or "Setup not found"
+        punchline = parsed.get("punchline") or "Punch line not found"
+        return (setup, punchline)
+    
+    async def get_joke(self) -> tuple[str, str]:
+        """asynchronously return (setup, punchline)"""
+        url = "https://official-joke-api.appspot.com/random_joke"
+        
+        # 建立一個 ClientSession 來發送請求
+        # 在實際開發中，建議將 session 存放在 Bot 實例中重複使用，效率更高
+        async with aiohttp.ClientSession() as session:
+            try:
+                # 使用 async with 發送非同步 GET 請求
+                async with session.get(url) as response:
+                    # 檢查 HTTP 狀態碼
+                    if response.status == 200:
+                        # 使用 await 解析 JSON，這也是非同步操作
+                        parsed: dict[str, str] = await response.json()
+                        
+                        Logger.info(f"Successfully asynchronously got joke: {parsed}")
+                        
+                        setup = parsed.get("setup") or "Setup not found"
+                        punchline = parsed.get("punchline") or "Punch line not found"
+                        
+                        #return f"**{setup}**\n\n||{punchline}||" # 這裡用了 Discord 的雷擊效果遮住笑話梗
+                        return (setup, punchline)
+                    else:
+                        Logger.warning(f"❌ 無法取得笑話，錯誤代碼: {response.status}")
+                        return ("Failed when", "getting joke")
+            except Exception as e:
+                Logger.warning(f"網路請求發生錯誤: {e}")
+                return ("API connecting", "failed somehow")
+    
     # --- Slash Commands ---
     @app_commands.command(name="joke", description="Random joke, from api calling [fun]")
     @app_commands.guilds(*GUILDS)
@@ -118,17 +164,17 @@ class Fun(commands.Cog):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
         
-        response = requests.get('https://official-joke-api.appspot.com/random_joke')
-        parsed: dict[str, object] = response.json()
-        Logger.info(response.json())
-        setup = parsed.get("setup") or "Setup not found"
-        punchline = parsed.get("punchline") or "Punch line not found"
+        #setup, punchline = self.get_joke_sync()
+        setup, punchline = await self.get_joke()
         
         async with interaction.channel.typing():
             await interaction.channel.send(setup)
             await interaction.channel.send(punchline)
         
-        await interaction.followup.send("Joke get!")
+        if ("failed" in setup.lower()) or ("failed" in punchline.lower()):
+            await interaction.followup.send("Failed getting joke! ❌")
+        else:
+            await interaction.followup.send("Joke get!")
     
     # -- Slash command autocomplete test --
     # 1. Define the logic that finds matches
