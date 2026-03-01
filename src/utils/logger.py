@@ -13,6 +13,22 @@ Err  : LOGGER.error("Failed to load texture")
 DEBUG = True
 from src.data.api import IS_CLOUD
 
+# --- 429 Rate Limit Error Filter (In case a large HTML in log) ---
+class RateLimitFilter(logging.Filter):
+    """
+    Self-defined filter: if Log contains large HTML or specific Rate Limit keywords, covert it into a short hint
+    """
+    def filter(self, record):
+        msg = record.getMessage()
+        # 如果訊息中包含 HTML 標籤或是 Discord 的錯誤頁面特徵
+        if "<!DOCTYPE html>" in msg or "Rate limited" in msg:
+            # 你可以選擇直接不顯示 (Return False) 
+            # 或者修改 record.msg 讓它只顯示簡短的一行
+            record.msg = "⚠️ [Discord API] detected 429 Rate Limit (HTML content ignored)"
+            record.args = () # 清空參數避免格式化錯誤
+        return True
+
+
 def create_logger() -> logging.Logger:
     logger = logging.getLogger("BOT")
     logger.setLevel(logging.DEBUG if DEBUG else logging.WARNING)
@@ -35,6 +51,9 @@ def create_logger() -> logging.Logger:
     stream_handler.setFormatter(formatter)
     logger.addHandler(stream_handler)
 
+    # Filter
+    logger.addFilter(RateLimitFilter())
+    
     if not IS_CLOUD:
         log_file = "log.txt"
         file_handler = logging.FileHandler(log_file, encoding="utf-8")

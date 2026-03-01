@@ -48,4 +48,7 @@
              monster.py: implied
              === Git Pushed === -- Replace synchronous functions with asynchronous ones or deal with it asynchronously
 
+[2025/03/01] logger.py: added RateLimitFilter(logging.Filter)
+             === Git Pushed === -- 429 logging filter test
+
              abcdefghijklmnopqrstuvwxyz

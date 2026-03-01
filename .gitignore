@@ -255,5 +255,13 @@ creds.json
 # vscode
 .vscode
 
-# Audio
+# Audio assets too large
+any.wav
+sunny.wav
+
+# -- Temp --
+# Audio Cog
 voice.py
+
+# FFmpeg Render build bash
+#render_build.sh
