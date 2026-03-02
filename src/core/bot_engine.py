@@ -12,13 +12,18 @@ from src.core.services import resource_manager
 from src.data.api import *
 # Logger
 from src.utils import Logger
+# Helper
+from src.utils.helper import send_error_ctx
 
 class BotEngine(commands.Bot):
     # My guilds
     guild: discord.Object | None
     my_guilds: list[discord.Object]
-    # for cogs
+    # For cogs
     initial_extensions: list[str]
+    # Sync app commands
+    syncing: bool = False
+    synced: bool = False
     
     def __init__(self, intents: discord.Intents, guilds: list[discord.Object] | None, guild: discord.Object | None = None):
         super().__init__(command_prefix='!', intents=intents)
@@ -40,9 +45,7 @@ class BotEngine(commands.Bot):
                 self.initial_extensions.append("src.cogs." + filename[:-3]) # import cogs like module
         print(self.initial_extensions)
 
-    @override
-    async def on_ready(self):
-        """當機器人成功連線時觸發"""
+    async def setup_hook(self):
         # Load cogs
         Logger.info(f"Loading {len(self.initial_extensions)} cog files")
         count = 0
@@ -55,18 +58,45 @@ class BotEngine(commands.Bot):
                 Logger.warning(f"Error loading '{extension}' cog: {e}")
         Logger.info(f"Loaded {count}/{len(self.initial_extensions)} cog files")
         
+    
+    async def on_ready(self):
+        """After the bot has connected to Discord"""
         # Preparing Presence
         ready = discord.Activity(type=discord.ActivityType.listening, name="On preparing...")
         await self.change_presence(status=discord.Status.do_not_disturb, activity=ready)
         
         # Load slash commands
+        #await self.sync_app_commands()
+        
+        # Ready Presence
+        Logger.info(f"Current log in user: {self.user.name} (ID: {self.user.id})")
+        game = discord.Game("Visual Studio Code CodeBlocks DevC++ IDLE Integration")
+        music = discord.Activity(type=discord.ActivityType.listening, name="Huntrix Golden Takedown")
+        game_stream = discord.Streaming(name="Google Gemini Nano Banana", url="https://gemini.google.com/app")
+        await self.change_presence(status=discord.Status.online, activity=game)
+    
+    async def sync_app_commands(self, ctx: commands.Context | None = None):
+        if self.syncing:
+            Logger.info("Already syncing!")
+            if ctx: await ctx.send("Already syncing!")
+            return
+        
+        if self.syncing:
+            Logger.info("Has already synced!")
+            if ctx: await ctx.send("Has already synced!")
+            return
+        
+        # Load slash commands
         try:
+            # Preparing Presence
+            ready = discord.Activity(type=discord.ActivityType.listening, name="On preparing...")
+            await self.change_presence(status=discord.Status.do_not_disturb, activity=ready)
+            
+            if ctx: await ctx.send("Try syncing... might take a while")
+            
+            self.syncing = True
+            
             # main
-            """
-            Logger.info(f"Loading nonglobal slash commands to guild {self.guild.id}")
-            local_slash = await self.tree.sync(guild=self.guild)
-            Logger.info(f"Loaded {len(local_slash)} nonglobal slash commands to guild {self.guild.id}")
-            """
             local_count = 0
             for guild in self.my_guilds:
                 try:
@@ -78,7 +108,6 @@ class BotEngine(commands.Bot):
                 except Exception as error:
                     Logger.warning(f"Error syncing slash commands to guild: {error}")
             
-            Logger.info(f"Current log in user: {self.user.name} (ID: {self.user.id})")
             # list owner test
             print("Owner ids:")
             if self.owner_ids:
@@ -94,15 +123,18 @@ class BotEngine(commands.Bot):
             print("-----------------------------------------------")
             Logger.info(f"Copied all {global_shash_cnt} global slash commands to guild {self.guild.id}")
             print("-----------------------------------------------")
+            
+            self.synced = True
+            
+            if ctx: await ctx.send("Yay, synced!")
         except Exception as e:
             Logger.warning(f"Error syncing slash commands: {e}")
-        
-        # Ready Presence
-        game = discord.Game("Visual Studio Code CodeBlocks DevC++ IDLE Integration")
-        music = discord.Activity(type=discord.ActivityType.listening, name="Huntrix Golden Takedown")
-        game_stream = discord.Streaming(name="Google Gemini Nano Banana", url="https://gemini.google.com/app")
-        await self.change_presence(status=discord.Status.online, activity=game)
-            
+        finally:
+            # Ready Presence
+            Logger.info(f"Current log in user: {self.user.name} (ID: {self.user.id})")
+            game = discord.Game("Visual Studio Code CodeBlocks DevC++ IDLE Integration")
+            await self.change_presence(status=discord.Status.online, activity=game)
+           
     @override
     async def on_message(self, message: discord.Message):
         """當有新訊息發生時觸發"""
@@ -150,13 +182,13 @@ class BotEngine(commands.Bot):
     async def on_command_error(self, ctx: commands.Context, error: commands.errors.CommandError):
         """discord.py error handling"""
         if isinstance(error, commands.MissingPermissions):
-            await ctx.send("You don't have permission to run this command")
+            await send_error_ctx(ctx, "You don't have permission to run this command")
             Logger.info("CommandError handled: Missing permissions")
         elif isinstance(error, commands.errors.CommandNotFound):
-            await ctx.send(str(error))
+            await send_error_ctx(ctx, str(error))
             Logger.info("CommandError handled: Command not found")
         elif isinstance(error, commands.MissingRequiredArgument):
-            await ctx.send("Some arguments missing")
+            await send_error_ctx("Some arguments missing")
             Logger.info("CommandError handled: Missing required arguments")
         else:
             Logger.warning(type(error))

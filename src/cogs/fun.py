@@ -17,15 +17,9 @@ from src.utils import Logger
 class Fun(commands.Cog):
     """Fun cog"""
     bot: commands.Bot
-    # -- For joke get --
-    session: aiohttp.ClientSession
     
     def __init__(self, bot: commands.Bot):
         self.bot = bot
-        # -- For joke get --
-        # 建立一個 ClientSession 來發送請求
-        # 在實際開發中，建議將 session 存放在 Bot 實例中重複使用，效率更高
-        self.session = None
 
     # --- Event ---    
     @commands.Cog.listener()
@@ -41,6 +35,8 @@ class Fun(commands.Cog):
         # Emoji
         if "emoji" in message.content.lower():
             guild = message.guild
+            if not guild:
+                return
             if guild.emojis:
                 for emoji in guild.emojis:
                     await message.add_reaction(emoji)

@@ -78,6 +78,7 @@ if not IS_CLOUD:
     print("Bot running on local")
 else:
     WELCOME_CHANNEL_ID = None
+    #GUILDS = []
     print("Bot running on cloud")
 
 # All for import

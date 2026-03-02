@@ -18,7 +18,7 @@ from src.data.api import *
 # Logger
 from src.utils import Logger
 # Helper
-from src.utils import send_error
+from src.utils import send_error, send_error_ctx
 
 # Bot Engine
 from src.core.bot_engine import BotEngine
@@ -35,6 +35,23 @@ intents.guilds = True
 bot = BotEngine(intents=intents, guilds=GUILDS, guild=GUILD)
 
 # --- Prefix commands ---
+@bot.command()
+async def sync(ctx: commands.Context, bot_name: str):
+    """Sync app commands (Developer only)"""
+    # Check Developer
+    condition = await bot.is_owner(ctx.author)
+    if not condition:
+        await ctx.message.reply("You have to be my developer to tell bot to sync app command!")
+        return
+    
+    # Check bot name
+    if bot_name != bot.user.name.split()[0]:
+        await ctx.message.reply(f"Ohh, I am not {bot_name}!")
+        return
+    
+    # Sync
+    await bot.sync_app_commands(ctx)
+
 @bot.command()
 async def cmd(ctx: commands.Context):
     """Command list for you"""
@@ -59,13 +76,13 @@ async def unload(ctx: commands.Context, extension: str):
 @unload.error
 async def unload_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.MissingPermissions):
-        await ctx.send("You must be an admin to unload cog files!")
+        await send_error_ctx(ctx, "You must be an admin to unload cog files!")
     elif isinstance(error, commands.CommandInvokeError):
-        await ctx.send("Such cog file has not been loaded")
+        await send_error_ctx(ctx, "Such cog file has not been loaded")
     elif isinstance(error, commands.MissingRequiredArgument):
-        await ctx.send("Unload what?")
+        await send_error_ctx(ctx, "Unload what?")
     else:
-        await ctx.send("WTF unload error!!!")
+        await send_error_ctx(ctx, "WTF unload error!!!")
 
 @bot.command()
 #@has_permissions(administrator=True) # check admin
@@ -85,7 +102,7 @@ async def load(ctx: commands.Context, extension: str):
 @load.error
 async def load_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.MissingPermissions):
-        await ctx.send("You must be an admin to load cog files!")
+        await send_error_ctx(ctx, "You must be an admin to load cog files!")
     else:
         await check_load_error(ctx, error)
 
@@ -107,7 +124,7 @@ async def reload(ctx: commands.Context, extension: str):
 @reload.error
 async def reload_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.MissingPermissions):
-        await ctx.send("You must be an admin to unload cog files!")
+        await send_error_ctx(ctx, "You must be an admin to unload cog files!")
     else:
         await check_load_error(ctx, error)
 
@@ -123,20 +140,20 @@ async def developer(ctx: commands.Context):
 async def check_load_error(ctx: commands.Context, error: commands.CommandError):
     if isinstance(error, commands.CommandInvokeError):
         if "ExtensionNotFound" in str(error):
-            await ctx.send("No such cog file")
+            await send_error_ctx(ctx, "No such cog file")
         elif "ExtensionFailed" in str(error):
             author = ctx.author
-            await ctx.send(f"There may be a syntax or runtime error. Go check the cog file's code, {author.mention}")
+            await send_error_ctx(ctx, f"There may be a syntax or runtime error. Go check the cog file's code, {author.mention}")
         elif "ExtensionNotLoaded" in str(error): # reload
-            await ctx.send("Such cog file has not been loaded")
+            await send_error_ctx(ctx, "Such cog file has not been loaded")
         elif "ExtensionAlreadyLoaded" in str(error):
-            await ctx.send("Such cog file is already loaded")
+            await send_error_ctx(ctx, "Such cog file is already loaded")
         else:
-            await ctx.send("WTF cog loading reloading INVOKE error!")
+            await send_error_ctx(ctx, "WTF cog loading reloading INVOKE error!")
     elif isinstance(error, commands.MissingRequiredArgument):
-        await ctx.send("Load what?")
+        await send_error_ctx("Load what?")
     else:
-        await ctx.send("WTF load error!!!")
+        await send_error_ctx("WTF load error!!!")
 
 # --- Slash Commands ---
 """
@@ -287,7 +304,9 @@ async def start_bot_with_retry(bot: BotEngine, token):
             if e.status == 429:
                 wait_time = backoff[min(retry_count, len(backoff)-1)]
                 Logger.warning(f"⚠️ 遭到 Discord 速率限制 (429)。嘗試更換 Region 或等待 {wait_time} 秒後重試...")
-                await asyncio.sleep(wait_time)
+                retry_after = e.response.headers.get("Retry-After")
+                Logger.warning(f"Discord 建議等待秒數：{retry_after}")
+                await asyncio.sleep(retry_after)
                 retry_count += 1
             else:
                 raise e

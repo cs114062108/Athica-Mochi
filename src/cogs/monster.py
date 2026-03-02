@@ -309,7 +309,8 @@ class MonsterCog(commands.Cog):
         await interaction.response.send_message("Here are the bot's emos, if it has any")
         if not self.bot_emojis_got:
             Logger.info("Bot emojis not loaded, getting...")
-            self.bot_emojis = await self.bot.fetch_application_emojis() or []
+            if not self.bot_emojis_got:
+                self.bot_emojis = await resource_manager.get_bot_emojis()
             Logger.info("Got bot emojis")
             self.bot_emojis_got = True
         else:
@@ -351,7 +352,7 @@ class MonsterCog(commands.Cog):
     @wild_monster_task.before_loop
     async def before_my_task(self):
         # Very important: Wait until the bot is logged in before starting
-        Logger.info("Waiting for ready!")
+        Logger.info("Task waiting for ready!")
         await self.bot.wait_until_ready()
         Logger.info("Ready for monster task!")
     

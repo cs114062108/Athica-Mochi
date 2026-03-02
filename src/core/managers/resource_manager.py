@@ -26,11 +26,11 @@ class ResourceManager:
         else:
             Logger.warning("Error passing bot")
     
-    async def _get_bot_emojis(self):
+    async def get_bot_emojis(self) -> list[dc.Emoji]:
         """Get all of bot's emojis"""
         if self.bot_emojis_got:
             Logger.info("Bot emojis already got!")
-            return
+            return self.bot_emojis
         
         if isinstance(self.bot, Bot):
             Logger.info("Getting all of bot's emojis")
@@ -40,8 +40,8 @@ class ResourceManager:
         else:
             Logger.warning("Bot is not Bot")
     
-    async def _get_bot_emoji(self, emoji_name: str) -> dc.Emoji | None:
-        await self._get_bot_emojis()
+    async def get_bot_emoji(self, emoji_name: str) -> dc.Emoji | None:
+        await self.get_bot_emojis()
         Logger.info(f"Getting emoji: {emoji_name}")
         bot_emoji = None
         for emoji in self.bot_emojis:
@@ -56,7 +56,7 @@ class ResourceManager:
     async def get_emoji(self, emoji_name: str) -> dc.Emoji | None:
         """Get emoji async"""
         if emoji_name not in self._emojis:
-            emoji = await self._get_bot_emoji(emoji_name)
+            emoji = await self.get_bot_emoji(emoji_name)
             if emoji:
                 self._emojis[emoji_name] = emoji
             else:

@@ -51,4 +51,8 @@
 [2025/03/01] logger.py: added RateLimitFilter(logging.Filter)
              === Git Pushed === -- 429 logging filter test
 
+[2025/03/02] BotEngine, mainnot: Try only sync app commands to guilds only by command
+             helper.py: added send_error_ctx(ctx, msg_str)
+             === Git Pushed === -- Try wait discord recommended time, more error handling
+
              abcdefghijklmnopqrstuvwxyz
