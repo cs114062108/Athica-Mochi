@@ -304,12 +304,16 @@ async def start_bot_with_retry(bot: BotEngine, token):
             if e.status == 429:
                 wait_time = backoff[min(retry_count, len(backoff)-1)]
                 Logger.warning(f"⚠️ 遭到 Discord 速率限制 (429)。嘗試更換 Region 或等待 {wait_time} 秒後重試...")
-                retry_after = e.response.headers.get("Retry-After")
-                Logger.warning(f"Discord 建議等待秒數：{retry_after}")
-                await asyncio.sleep(retry_after)
+                try:
+                    retry_after = e.response.headers.get("Retry-After")
+                    retry_after = int(retry_after)
+                    Logger.warning(f"Discord 建議等待秒數：{retry_after}")
+                except Exception as e:
+                    Logger.warning("Some error happend, failed to wait for recommended seconds")
+                await asyncio.sleep(wait_time)
                 retry_count += 1
             else:
-                raise e
+                Logger.warning("Some other http exception")
   
 # --- Run the bot ---
 async def main():
