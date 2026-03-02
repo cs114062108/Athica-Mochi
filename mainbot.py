@@ -308,6 +308,7 @@ async def start_bot_with_retry(bot: BotEngine, token):
                     retry_after = e.response.headers.get("Retry-After")
                     retry_after = int(retry_after)
                     Logger.warning(f"Discord 建議等待秒數：{retry_after}")
+                    await asyncio.sleep(retry_after)
                 except Exception as e:
                     Logger.warning("Some error happend, failed to wait for recommended seconds")
                 await asyncio.sleep(wait_time)
