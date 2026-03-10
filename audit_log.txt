@@ -61,5 +61,6 @@
              BotEngine, mainbot: clear app commands from guilds
              === Git Pushed === -- Try global app commands
              === Git Pushed === -- Fix: app commands remove @guilds(guilds=*[])
+             === Git Pushed === -- Fix: /help
 
              abcdefghijklmnopqrstuvwxyz

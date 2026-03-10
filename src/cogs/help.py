@@ -37,7 +37,10 @@ class Help(commands.Cog):
         # 1. 取得所有全域指令
         # 這些是透過 tree.sync() 同步到 Discord 的指令
         #all_commands = self.bot.tree.get_commands()
-        all_commands: list[CommandType] = self.bot.tree.get_commands(guild=GUILD)
+        if not IS_CLOUD:
+            all_commands: list[CommandType] = self.bot.tree.get_commands(guild=GUILD)
+        else:
+            all_commands: list[CommandType] = self.bot.tree.get_commands()
         
         # 2. 建立一個字典來存放分類後的指令 {Cog名稱: [指令列表]}
         categories: dict[str, list[str]] = {}
