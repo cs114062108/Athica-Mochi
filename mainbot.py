@@ -1,7 +1,7 @@
 import discord
 from discord.ext import commands
 from discord import app_commands
-from discord.ext.commands import has_permissions, MissingPermissions
+from discord.ext.commands import has_permissions, MissingPermissions, is_owner
 import os
 from discord import Member, User
 from discord import Interaction
@@ -36,6 +36,25 @@ bot = BotEngine(intents=intents, guilds=GUILDS, guild=GUILD)
 
 # --- Prefix commands ---
 @bot.command()
+@is_owner()
+async def clear(ctx: commands.Context, bot_name: str):
+    """Clear app commands from guilds (Developer only, run only once)"""
+    # Check Developer
+    condition = await bot.is_owner(ctx.author)
+    if not condition:
+        await ctx.message.reply("You have to be my developer to tell bot to remove app command!")
+        return
+    
+    # Check bot name
+    if bot_name != bot.user.name.split()[0]:
+        await ctx.message.reply(f"Ohh, I am not {bot_name}!")
+        return
+    
+    # Remove
+    await bot.clear_app_commands(ctx)
+
+@bot.command()
+@is_owner()
 async def sync(ctx: commands.Context, bot_name: str):
     """Sync app commands (Developer only)"""
     # Check Developer
@@ -327,6 +346,7 @@ async def main():
     else:
         Logger.info("Not on cloud, use test token")
         token = TEST_TOKEN
+        #token = TOKEN # Run main bot on local
     
     async with bot:
         #await bot.start(token) # Must be commented off

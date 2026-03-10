@@ -20,6 +20,8 @@ class Image(commands.Cog):
     
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        # -- Image Path --
+        self.cat_image_paths = loader.list_image("cat")
         
     # --- Event ---
     @commands.Cog.listener()
@@ -37,6 +39,7 @@ class Image(commands.Cog):
                         channel = message.channel
                         Logger.info(f"I see {message.author.display_name} uploaded an image: {attachment.filename}")
                         try:
+                            #image_bytes = await attachment.read()
                             await channel.send(attachment.url)
                         except Exception as error:
                             Logger.warning(error)
@@ -126,7 +129,7 @@ class Image(commands.Cog):
         interaction: discord.Interaction, 
         current: str
     ) -> list[app_commands.Choice[str]]:
-        image_paths = loader.list_image("cat")
+        image_paths = self.cat_image_paths
         
         # Filter the list based on what the user has typed so far (current)
         return [

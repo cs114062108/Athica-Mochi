@@ -123,6 +123,7 @@ class Roles(commands.Cog):
     
     @app_commands.command(name="colour_roles", description="Create a message that lets users pick a colour role, server admin only [roles]")
     @app_commands.guilds(*GUILDS)
+    @app_commands.guild_only()
     async def colour_roles(self, interaction: discord.Interaction):
         # Check guild
         guild_id = interaction.guild_id
@@ -162,7 +163,8 @@ class Roles(commands.Cog):
     # -- Events --
     @commands.Cog.listener("on_reaction_add")
     async def on_reaction_add(self, reaction: discord.Reaction, user: User | Member):
-        Logger.info(f"In server [{reaction.message.guild.name}] channel [{reaction.message.channel.name}], {user.display_name} reacted to a message")
+        if reaction.message.guild:
+            Logger.info(f"In server [{reaction.message.guild.name}] channel [{reaction.message.channel.name}], {user.display_name} reacted to a message")
         Logger.info(f"@{user.display_name} added: {reaction.emoji}")
         if user.bot:
             return
@@ -176,7 +178,8 @@ class Roles(commands.Cog):
     
     @commands.Cog.listener("on_reaction_remove")
     async def on_reaction_remove(self, reaction: discord.Reaction, user: User | Member):
-        Logger.info(f"In server [{reaction.message.guild.name}] channel [{reaction.message.channel.name}], {user.display_name} removed a reaction to a message")
+        if reaction.message.guild:
+            Logger.info(f"In server [{reaction.message.guild.name}] channel [{reaction.message.channel.name}], {user.display_name} removed a reaction to a message")
         Logger.info(f"@{user.display_name} removed: {reaction.emoji}")
         if user.bot:
             return

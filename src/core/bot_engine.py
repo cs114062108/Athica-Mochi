@@ -75,6 +75,27 @@ class BotEngine(commands.Bot):
         game_stream = discord.Streaming(name="Google Gemini Nano Banana", url="https://gemini.google.com/app")
         await self.change_presence(status=discord.Status.online, activity=game)
     
+    # Clear app commands from guilds, only do this once
+    async def clear_app_commands(self, ctx: commands.Context | None = None):
+        """Clear app commands from guilds, only do this once"""
+        if IS_CLOUD:
+            if ctx: await ctx.send("Is on cloud, do nothing")
+            Logger.info("Is on cloud, do nothing")
+            return
+        
+        if ctx: await ctx.send(f"Clearing all app commands from {len(self.my_guilds)} guilds")
+        Logger.info(f"Clearing all app commands from {len(self.my_guilds)} guilds")
+        for guild in self.my_guilds:
+            try:
+                self.tree.clear_commands(guild=guild)
+                await self.tree.sync(guild=guild)
+            except Exception as err:
+                Logger.warning("Error clearing command")
+                Logger.warning(type(err))
+                Logger.warning(str(err))
+        if ctx: await ctx.send(f"Cleared all app commands from {len(self.my_guilds)} guilds")
+        Logger.info(f"Cleared all app commands from {len(self.my_guilds)} guilds")
+    
     async def sync_app_commands(self, ctx: commands.Context | None = None):
         if self.syncing:
             Logger.info("Already syncing!")
@@ -92,37 +113,50 @@ class BotEngine(commands.Bot):
             ready = discord.Activity(type=discord.ActivityType.listening, name="On preparing...")
             await self.change_presence(status=discord.Status.do_not_disturb, activity=ready)
             
+            Logger.info("Try syncing... might take a while")
             if ctx: await ctx.send("Try syncing... might take a while")
             
             self.syncing = True
             
-            # main
-            local_count = 0
-            for guild in self.my_guilds:
-                try:
-                    Logger.info(f"Loading nonglobal slash commands to guild {guild.id}")
-                    local_slash = await self.tree.sync(guild=guild)
-                    Logger.info(f"Loaded {len(local_slash)} nonglobal slash commands to guild {guild.id}")
-                    if local_count == 0:
-                        local_count = len(local_slash)
-                except Exception as error:
-                    Logger.warning(f"Error syncing slash commands to guild: {error}")
+            # sync
+            if not IS_CLOUD:
+                Logger.info("Not on cloud, copy to guilds")
+                local_count = 0
+                for guild in self.my_guilds:
+                    try:
+                        Logger.info(f"Loading nonglobal slash commands to guild {guild.id}")
+                        local_slash = await self.tree.sync(guild=guild)
+                        Logger.info(f"Loaded {len(local_slash)} nonglobal slash commands to guild {guild.id}")
+                        if local_count == 0:
+                            local_count = len(local_slash)
+                    except Exception as error:
+                        Logger.warning(f"Error syncing slash commands to guild: {error}")
+            else:
+                if ctx: await ctx.send("Syncing to global...")
+                Logger.info("On cloud, sync global slash commands")
+                global_slash = await self.tree.sync()
+                global_slash_cnt = len(global_slash)
+                print("-----------------------------------------------")
+                Logger.info(f"Synced all {global_slash_cnt} global slash commands")
+                print("-----------------------------------------------")
             
             # list owner test
             print("Owner ids:")
             if self.owner_ids:
                 for owner_id in self.owner_id:
                     print(owner_id)
-            print("-----------------------------------------------")
             
-            # cogs
-            Logger.info(f"Copying all global slash commands to guild {self.guild.id}")
-            self.tree.copy_global_to(guild=self.guild)
-            global_slash = await self.tree.sync(guild=self.guild)
-            global_shash_cnt = max(len(global_slash)-local_count, 0)
-            print("-----------------------------------------------")
-            Logger.info(f"Copied all {global_shash_cnt} global slash commands to guild {self.guild.id}")
-            print("-----------------------------------------------")
+            # copy global
+            if not IS_CLOUD:
+                print("-----------------------------------------------")
+                Logger.info("Not on cloud, copy global slash commands to guild")
+                Logger.info(f"Copying all global slash commands to guild {self.guild.id}")
+                self.tree.copy_global_to(guild=self.guild)
+                global_slash = await self.tree.sync(guild=self.guild)
+                global_shash_cnt = max(len(global_slash)-local_count, 0)
+                print("-----------------------------------------------")
+                Logger.info(f"Copied all {global_shash_cnt} global slash commands to guild {self.guild.id}")
+                print("-----------------------------------------------")
             
             self.synced = True
             
@@ -184,6 +218,9 @@ class BotEngine(commands.Bot):
         if isinstance(error, commands.MissingPermissions):
             await send_error_ctx(ctx, "You don't have permission to run this command")
             Logger.info("CommandError handled: Missing permissions")
+        elif isinstance(error, commands.NotOwner):
+            await send_error_ctx(ctx, "You don't have permission to run this command, you are not my developer")
+            Logger.info("CommandError handled: Not owner")
         elif isinstance(error, commands.errors.CommandNotFound):
             await send_error_ctx(ctx, str(error))
             Logger.info("CommandError handled: Command not found")

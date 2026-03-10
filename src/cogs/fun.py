@@ -61,9 +61,15 @@ class Fun(commands.Cog):
 
     @commands.command()
     async def roll(self, ctx: Context, dice: str):
-        """Rolls a dice in NdN format."""
+        """Rolls a dice in NdN format, N must be under 50."""
         try:
             rolls, limit = map(int, dice.split('d'))
+            if rolls > 50:
+                await ctx.send(f"rolls {rolls} > 50 too big!")
+                rolls = 50
+            if limit > 50:
+                await ctx.send(f"Dice size {limit} > 50 too big!")
+                limit = 50
         except Exception:
             await ctx.send('Format has to be in NdN!')
             return

@@ -49,7 +49,7 @@ def load_audio(name: str) -> FFmpegPCMAudio | None:
     Logger.info(f"Audio named '{name}' not found")
     return None
 
-def load_autio_path(audio_path: str) -> FFmpegPCMAudio | None:
+def load_audio_path(audio_path: str) -> FFmpegPCMAudio | None:
     path = ASSETS_DIR / "sounds" / audio_path
     Logger.info(f"Try loading audio: {audio_path}")
     print(f"Try loading audio: {path}")
