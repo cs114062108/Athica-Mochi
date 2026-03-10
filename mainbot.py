@@ -191,6 +191,7 @@ async def developer_eval_slash(interaction: discord.Interaction):
         await interaction.response.send_message(f"{interaction.user.mention} You are not my developer!")
 
 @bot.tree.command(name="set_default_color", description="Set the bot's default color, Developer only command {main}", guilds=GUILDS)
+@app_commands.guild_only()
 async def set_default_color(interaction: discord.Interaction):
     condition = await bot.is_owner(interaction.user)
     if condition:

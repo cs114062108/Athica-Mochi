@@ -60,5 +60,6 @@
 [2025/03/10] BotEngine, api: Try global sync app commands to guilds only by command
              BotEngine, mainbot: clear app commands from guilds
              === Git Pushed === -- Try global app commands
+             === Git Pushed === -- Fix: app commands remove @guilds(guilds=*[])
 
              abcdefghijklmnopqrstuvwxyz

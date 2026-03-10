@@ -17,7 +17,7 @@ class Help(commands.Cog):
         self.bot = bot
 
     @app_commands.command(name="help", description="List all app commands")
-    @app_commands.guilds(*GUILDS)
+    #@app_commands.guilds(*GUILDS)
     async def help(self, interaction: discord.Interaction):
         """動態抓取所有斜線指令並分類顯示"""
         

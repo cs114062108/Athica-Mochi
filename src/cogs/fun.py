@@ -160,7 +160,7 @@ class Fun(commands.Cog):
     
     # --- Slash Commands ---
     @app_commands.command(name="joke", description="Random joke, from api calling [fun]")
-    @app_commands.guilds(*GUILDS)
+    #@app_commands.guilds(*GUILDS)
     async def joke_slash(self, interaction: discord.Interaction):
         """Random joke, from api calling"""
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
@@ -200,7 +200,7 @@ class Fun(commands.Cog):
 
     # 2. Attach it to your command
     @app_commands.command(name="eat_autocompleted", description="Choose and enter what you want to eat, autocomplete test [fun]")
-    @app_commands.guilds(*GUILDS)
+    #@app_commands.guilds(*GUILDS)
     @app_commands.describe(food="The food you want to eat")
     @app_commands.autocomplete(food=food_autocomplete)
     async def eat_auto(self, interaction: discord.Interaction, food: str):

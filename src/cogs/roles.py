@@ -111,7 +111,7 @@ class Roles(commands.Cog):
     # --- Slash Commands and events and fucntions for colour reaction role ---
     # -- Slash command --
     @app_commands.command(name="colour_role_msg_map", description="Create a message that lets users pick a colour role, bot developer only [roles]")
-    @app_commands.guilds(*GUILDS)
+    #@app_commands.guilds(*GUILDS)
     async def colour_role_msg_map(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
@@ -122,7 +122,7 @@ class Roles(commands.Cog):
         await interaction.followup.send(f"```\n{map_str}\n```", ephemeral=True)
     
     @app_commands.command(name="colour_roles", description="Create a message that lets users pick a colour role, server admin only [roles]")
-    @app_commands.guilds(*GUILDS)
+    #@app_commands.guilds(*GUILDS)
     @app_commands.guild_only()
     async def colour_roles(self, interaction: discord.Interaction):
         # Check guild
