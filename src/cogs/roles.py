@@ -12,6 +12,8 @@ import json
 from src.data.api import *
 # Logger
 from src.utils import Logger
+# Helper
+from src.utils import helper
 
 class Roles(commands.Cog):
     bot: commands.Bot
@@ -112,6 +114,7 @@ class Roles(commands.Cog):
     # -- Slash command --
     @app_commands.command(name="colour_role_msg_map", description="Create a message that lets users pick a colour role, bot developer only [roles]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def colour_role_msg_map(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
@@ -123,6 +126,7 @@ class Roles(commands.Cog):
     
     @app_commands.command(name="colour_roles", description="Create a message that lets users pick a colour role, server admin only [roles]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     @app_commands.guild_only()
     async def colour_roles(self, interaction: discord.Interaction):
         # Check guild

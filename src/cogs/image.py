@@ -11,6 +11,8 @@ from src.data.api import *
 from src.utils import Logger
 # Load
 from src.utils import loader
+# Helper
+from src.utils import helper
 # Resource
 from src.core.services import resource_manager
 
@@ -52,6 +54,7 @@ class Image(commands.Cog):
     # --- Slash Commands ---
     @app_commands.command(name="list_monster_images", description="List monster image files from local [image]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def list_monster_slash(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
@@ -68,6 +71,7 @@ class Image(commands.Cog):
     
     @app_commands.command(name="random_monster_image", description="Random monster image from local [image]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def random_monster_image(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
@@ -92,6 +96,7 @@ class Image(commands.Cog):
     
     @app_commands.command(name="list_cat_images", description="List cat image files from local [image]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def list_cat_slash(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
@@ -108,6 +113,7 @@ class Image(commands.Cog):
     
     @app_commands.command(name="random_cat_image", description="Random cat image from local [image]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def random_cat_image(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
@@ -139,6 +145,7 @@ class Image(commands.Cog):
     
     @app_commands.command(name="cat_image", description="Random cat image from local [image]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     @app_commands.describe(image_path="The food you want to eat")
     @app_commands.autocomplete(image_path=cat_autocomplete)
     async def cat_image(self, interaction: discord.Interaction, image_path: str):

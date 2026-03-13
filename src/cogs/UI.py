@@ -8,6 +8,8 @@ from discord.ext.commands import has_permissions
 from src.data.api import *
 # Logger
 from src.utils import Logger
+# Helper
+from src.utils import helper
 
 # View
 from src.interface.ui_test import *
@@ -21,6 +23,7 @@ class UIcog(commands.Cog):
     # --- Slash Commands ---
     @app_commands.command(name="submission_button", description="BUTTonS test [UI]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def submit_buttons(self, interaction: Interaction):
         view = SubmissionButtonsView(interaction, timeout=60)
         
@@ -45,6 +48,7 @@ class UIcog(commands.Cog):
     
     @app_commands.command(name="submission_dropdown", description="Dropdown Test [UI]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def submit_dropdown(self, interaction: Interaction):
         view = SubmissionDropdownView(interaction, timeout=60)
         await interaction.response.send_message("Do you want to submit:", view=view)
@@ -52,6 +56,7 @@ class UIcog(commands.Cog):
     
     @app_commands.command(name="arrays_button", description="Buttons based on array test [UI]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def array_buttons(self, interaction: Interaction, array_text: str):
         array = array_text.split()
         view = ArrayButtonsView(array, interaction, timeout=60)
@@ -60,6 +65,7 @@ class UIcog(commands.Cog):
     
     @app_commands.command(name="page_arrays_button", description="Paginator buttons based on array test [UI]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def page_array_buttons(self, interaction: Interaction, array_text: str):
         array = array_text.split()
         view = PaginatorView(array, interaction, timeout=60)
@@ -67,12 +73,14 @@ class UIcog(commands.Cog):
     
     @app_commands.command(name="url_button_test", description="Url button! [UI]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def url_button(self, interaction: discord.Interaction):
         view = UrlButtonView(interaction, timeout=60)
         await interaction.response.send_message("This is the url button!", view=view)
     
     @app_commands.command(name="embed_test", description="Embed demo! [UI]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def embed_test(self, interaction: discord.Interaction):
         user = interaction.user
         embed = discord.Embed(title="I am a title", url="https://gemini.google.com/app", description="I am the discription", color=discord.Colour.blue())

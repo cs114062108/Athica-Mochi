@@ -25,11 +25,18 @@ MONSTER_SPREADSHEET_NAME = os.getenv("MONSTER_SPREADSHEET_NAME")
 # Development server ID for slash commands
 DEVELOPMENT_SERVER_ID = int(os.getenv("DEVELOPMENT_SERVER_ID"))
 GUILD = discord.Object(id=DEVELOPMENT_SERVER_ID)
-TEST_SERVER_ID = int(os.getenv("TEST_SERVER_ID"))
-TEST_GUILD = discord.Object(id=TEST_SERVER_ID)
 
-GUILD_IDS = [DEVELOPMENT_SERVER_ID, TEST_SERVER_ID]
-GUILDS = [GUILD, TEST_GUILD]
+GUILD_IDS = [DEVELOPMENT_SERVER_ID]
+GUILDS = [GUILD]
+
+TEST_SERVER_ID = os.getenv("TEST_SERVER_ID")
+if TEST_SERVER_ID:
+    TEST_SERVER_ID = int(TEST_SERVER_ID)
+    TEST_GUILD = discord.Object(id=TEST_SERVER_ID)
+    GUILD_IDS.append(TEST_SERVER_ID)
+    GUILDS.append(TEST_GUILD)
+else:
+    TEST_GUILD = None
 
 # -- May be sensitive --
 MY_GUILD_IDS: list[int] = []
@@ -78,7 +85,7 @@ if not IS_CLOUD:
     print("Bot running on local")
 else:
     WELCOME_CHANNEL_ID = None
-    GUILDS = [] # all commands sync to global
+    GUILDS: list[discord.Object] = [] # all commands sync to global
     print("Bot running on cloud")
 
 # All for import

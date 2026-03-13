@@ -12,6 +12,8 @@ from src.data.api import *
 from src.utils import Logger
 # Load
 from src.utils import loader
+# Helper
+from src.utils import helper
 # Resource
 from src.core.services import resource_manager
 
@@ -146,6 +148,7 @@ class MonsterCog(commands.Cog):
     # --- Slash Commands ---
     @app_commands.command(name="set_monster_target_channel", description="Set a channel for monster [monster]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     @app_commands.guild_only()
     async def set_monster_target_channel(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
@@ -165,6 +168,7 @@ class MonsterCog(commands.Cog):
     
     @app_commands.command(name="check_monster_target_channel", description="Check if a channel in a server is the monster target channel [monster]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     @app_commands.guild_only()
     async def check_monster_target_channel(self, interaction: discord.Interaction):
         guild_id = interaction.guild_id
@@ -180,6 +184,7 @@ class MonsterCog(commands.Cog):
     
     @app_commands.command(name="summon_monster_random", description="Summon a random monster from local [monster]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     @app_commands.guild_only()
     async def summon_monster_random(self, interaction: discord.Interaction):
         # Check developer
@@ -206,6 +211,7 @@ class MonsterCog(commands.Cog):
     
     @app_commands.command(name="read_monsters_info", description="Read all your monsters info [monster]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def read_monsters_info(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
@@ -258,6 +264,7 @@ class MonsterCog(commands.Cog):
     
     @app_commands.command(name="monsters_completion", description="Check out your monsters completion [monster]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def monsters_completion(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
@@ -305,6 +312,7 @@ class MonsterCog(commands.Cog):
     
     @app_commands.command(name="get_bot_emoji", description="Get all of bot's emojis [monster]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def get_bot_emoji(self, interaction: Interaction):
         await interaction.response.send_message("Here are the bot's emos, if it has any")
         if not self.bot_emojis_got:

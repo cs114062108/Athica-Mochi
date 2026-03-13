@@ -18,6 +18,7 @@ from src.utils import Logger
 from src.utils import loader
 # Helper
 from src.utils import send_error
+from src.utils import helper
 # Spreadsheat
 from src.core.services import spread_manager
 
@@ -44,6 +45,7 @@ class StoreDataSheets(commands.Cog):
     @app_commands.command(name="save_data_to_spread", description="Store message data to spreadsheet [spreads]")
     @app_commands.describe(content="Message content to store")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     @app_commands.guild_only()
     async def save_data(self, interaction: discord.Interaction, content: str):
         if not spread_manager.client:
@@ -72,6 +74,7 @@ class StoreDataSheets(commands.Cog):
 
     @app_commands.command(name="read_data_from_spread", description="Read data from spreadsheet [spreads]")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     @app_commands.guild_only()
     async def read_data(self, interaction: discord.Interaction):
         if not spread_manager.client:

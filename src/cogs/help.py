@@ -11,15 +11,36 @@ CommandType = Union[Command, Group, ContextMenu, AppCommand]
 from src.data.api import *
 # Logger
 from src.utils import Logger
+# Helper
+from src.utils import helper
 
 class Help(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        # 用來快取遠端指令 ID，避免每次 help 都要去爬 API 導致 Rate Limit
+        self.cmd_cache: dict[str, str] = {}
 
+    async def get_command_ids(self):
+        """從 Discord 獲取目前已同步的指令 ID"""
+        try:
+            # fetch_commands 會回傳 List[AppCommand]
+            # 這些物件才帶有真正的 ID
+            if not IS_CLOUD:
+                synced_commands = await self.bot.tree.fetch_commands(guild=GUILD)
+            else:
+                synced_commands = await self.bot.tree.fetch_commands()
+            self.cmd_cache = {cmd.name: str(cmd.id) for cmd in synced_commands}
+            Logger.info(f"已更新指令快取，共 {len(self.cmd_cache)} 個指令")
+        except Exception as e:
+            Logger.warning(f"無法獲取遠端指令 ID: {e}")
+    
     @app_commands.command(name="help", description="List all app commands")
     #@app_commands.guilds(*GUILDS)
+    @helper.maybe_guilds
     async def help(self, interaction: discord.Interaction):
         """動態抓取所有斜線指令並分類顯示"""
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer()
         
         # 建立基礎 Embed
         embed = discord.Embed(
@@ -33,6 +54,10 @@ class Help(commands.Cog):
             embed.set_thumbnail(url=self.bot.user.avatar.url)
 
         embed.set_author(name=bot_user.display_name, icon_url=bot_user.display_avatar)
+        
+        # 如果快取是空的，先抓一次
+        if not self.cmd_cache:
+            await self.get_command_ids()
         
         # 1. 取得所有全域指令
         # 這些是透過 tree.sync() 同步到 Discord 的指令
@@ -55,14 +80,27 @@ class Help(commands.Cog):
             
             # 格式化指令為可點擊連結語法: </name:id>
             # 如果抓不到 ID (例如尚未同步)，則回退到普通 Markdown
+            """
             cmd_name = cmd.name
             cmd_id = cmd.id if hasattr(cmd, "id") else None
             cmd_mention = f"</{cmd_name}:{cmd_id}>" if cmd_id else f"`/{cmd_name}`"
+            """
+            
+            # 嘗試從快取中比對 ID
+            cmd_id = self.cmd_cache.get(cmd.name)
+            
+            # 格式化連結語法: </name:id>
+            if cmd_id:
+                # 成功找到 ID，顯示為藍色連結
+                cmd_mention = f"</{cmd.name}:{cmd_id}>"
+            else:
+                # 找不到 ID (可能剛同步完還沒抓到)，顯示為普通程式碼區塊
+                cmd_mention = f"`/{cmd.name}`"
+            
             cmd_entry = f"{cmd_mention}: {cmd.description}"
 
             if cog_name not in categories:
                 categories[cog_name] = []
-            
             categories[cog_name].append(cmd_entry)
 
         # Boom duh
@@ -81,7 +119,8 @@ class Help(commands.Cog):
 
         embed.set_footer(text=f"請求者: {interaction.user.display_name} | 總計 {len(all_commands)} 個指令", icon_url=interaction.user.display_avatar.url)
 
-        await interaction.response.send_message(embed=embed)
+        await interaction.followup.send(embed=embed)
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(Help(bot))

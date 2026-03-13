@@ -63,4 +63,8 @@
              === Git Pushed === -- Fix: app commands remove @guilds(guilds=*[])
              === Git Pushed === -- Fix: /help
 
+[2025/03/13] help: get app commands id
+             helper: maybe_guilds decorator
+             === Git Pushed === -- Fix: /help get app commands id, maybe_guilds decorator
+
              abcdefghijklmnopqrstuvwxyz
