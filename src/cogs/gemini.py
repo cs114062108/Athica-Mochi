@@ -1,0 +1,111 @@
+import discord
+from discord.ext import commands
+from discord import app_commands
+
+# Time counting
+import time
+
+# Gemini
+from src.core.gemini_service import gemini_ai
+
+# API
+from src.data.api import *
+# Logger
+from src.utils import Logger
+# Helper
+from src.utils import helper
+
+class AICog(commands.Cog):
+    def __init__(self, bot):
+        self.bot = bot
+
+    @app_commands.command(name="chat_stream", description="Engage in conversation with AI (typing effect supported)")
+    @app_commands.describe(prompt="What you want to say to AI")
+    async def chat_strean(self, interaction: discord.Interaction, prompt: str):
+        """
+        Main chat command. Dynamically updates the response message to simulate typing.
+        """
+        # Defer the interaction immediately to prevent timeout
+        await interaction.response.defer(thinking=True)
+        
+        user_id = str(interaction.user.id)
+        Logger.info(f"AI Stream Request | User: {interaction.user.name} | Prompt: {prompt[:30]}...")
+
+        # Setup the loading embed
+        embed = discord.Embed(
+            description="⏳ Thinking...",
+            color=0x3498db
+        )
+        embed.set_author(name=f"{interaction.user.display_name}'s question", icon_url=interaction.user.display_avatar.url)
+        
+        # Initial message send
+        await interaction.followup.send(embed=embed)
+
+        full_text = ""
+        last_update = time.time()
+        # Update every 1.5 seconds to comply with Discord rate limits
+        THROTTLE_DELAY = 1.5 
+
+        try:
+            # Consume chunks from the service generator
+            async for current_full_text in gemini_ai.get_streaming_response(user_id, prompt):
+                full_text = current_full_text
+                
+                # Check if it's time to update the UI
+                if time.time() - last_update > THROTTLE_DELAY:
+                    # Show a cursor character for visual effect
+                    embed.description = full_text[:4000] + " ▌"
+                    await interaction.edit_original_response(embed=embed)
+                    last_update = time.time()
+
+            # Final update once streaming is finished
+            final_embed = discord.Embed(
+                title="✨ Gemini AI has completed its response.",
+                description=full_text,
+                color=0x2ecc71 # Green color for success
+            )
+            
+            # Properly formatted code block without causing parser errors
+            prompt_preview = prompt[:1000]
+            final_embed.add_field(
+                name="❓ your question", 
+                value=f"```\n{prompt_preview}\n```", 
+                inline=False
+            )
+            
+            final_embed.set_footer(text="Powered by Gemini 3 Flash")
+            
+            # Send final version without the cursor
+            await interaction.edit_original_response(embed=final_embed)
+            Logger.info(f"Stream finished successfully for {interaction.user.name}")
+
+        except Exception as e:
+            Logger.error(f"Cog error during streaming: {e}")
+            error_embed = discord.Embed(description=f"❌ Error: {str(e)}", color=discord.Color.red())
+            await interaction.edit_original_response(embed=error_embed)
+    
+    @app_commands.command(name="chat", description="Chat with Gemini AI")
+    @helper.maybe_guilds
+    async def chat(self, interaction: discord.Interaction, message: str):
+        """Command to chat with the AI"""
+        # Acknowledge the interaction first as AI might take time
+        await interaction.response.defer()
+        
+        user_id = str(interaction.user.id)
+        response_text = await gemini_ai.get_response(user_id, message)
+        
+        # Handle Discord's 2000 character limit
+        if len(response_text) > 2000:
+            await interaction.followup.send(response_text[:1990] + "...")
+        else:
+            await interaction.followup.send(response_text)
+
+    @app_commands.command(name="reset_ai", description="Reset your AI chat history")
+    @helper.maybe_guilds
+    async def reset(self, interaction: discord.Interaction):
+        """Command to clear session"""
+        gemini_ai.clear_session(str(interaction.user.id))
+        await interaction.response.send_message("🧹 Your chat history has been cleared!", ephemeral=True)
+
+async def setup(bot: commands.Bot):
+    await bot.add_cog(AICog(bot))

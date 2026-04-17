@@ -21,30 +21,35 @@ class Help(commands.Cog):
         self.cmd_cache: dict[str, str] = {}
 
     async def get_command_ids(self):
-        """從 Discord 獲取目前已同步的指令 ID"""
+        """Fetch currently synced command IDs from Discord API."""
         try:
-            # fetch_commands 會回傳 List[AppCommand]
-            # 這些物件才帶有真正的 ID
+            # fetch_commands will return a List[AppCommand]
+            # Only these items have genuine IDs
             if not IS_CLOUD:
+                # Fetching guild-specific commands
                 synced_commands = await self.bot.tree.fetch_commands(guild=GUILD)
             else:
+                # Fetching global commands
                 synced_commands = await self.bot.tree.fetch_commands()
             self.cmd_cache = {cmd.name: str(cmd.id) for cmd in synced_commands}
-            Logger.info(f"已更新指令快取，共 {len(self.cmd_cache)} 個指令")
+            Logger.info(f"Command cache updated: {len(self.cmd_cache)} commands found.")
         except Exception as e:
-            Logger.warning(f"無法獲取遠端指令 ID: {e}")
+            Logger.warning(f"Failed to fetch remote command IDs: {e}")
     
     @app_commands.command(name="help", description="List all app commands")
     #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def help(self, interaction: discord.Interaction):
-        """動態抓取所有斜線指令並分類顯示"""
+        """
+        Displays categorized commands.
+        If a command ID is in cache, it uses the clickable mention format </name:id>.
+        """
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
         
         # 建立基礎 Embed
         embed = discord.Embed(
-            title="🤖 機器人指令說明選單",
+            title="📖 Robot Instruction Description Menu",
             description="以下是目前所有已註冊的斜線指令，系統會自動更新：",
             color=0x3498db  # 藍色
         )
@@ -63,9 +68,9 @@ class Help(commands.Cog):
         # 這些是透過 tree.sync() 同步到 Discord 的指令
         #all_commands = self.bot.tree.get_commands()
         if not IS_CLOUD:
-            all_commands: list[CommandType] = self.bot.tree.get_commands(guild=GUILD)
+            all_commands = self.bot.tree.get_commands(guild=GUILD)
         else:
-            all_commands: list[CommandType] = self.bot.tree.get_commands()
+            all_commands = self.bot.tree.get_commands()
         
         # 2. 建立一個字典來存放分類後的指令 {Cog名稱: [指令列表]}
         categories: dict[str, list[str]] = {}

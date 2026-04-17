@@ -194,7 +194,7 @@ async def developer_eval_slash(interaction: discord.Interaction):
 @app_commands.guild_only()
 async def set_default_color(interaction: discord.Interaction):
     condition = await bot.is_owner(interaction.user)
-    if condition:
+    if not condition:
         await interaction.response.send_message(f"{interaction.user.mention} You are not my developer!")
         return
     # Acknowledge that a message should be sent later (ignore the default 3 seconds)

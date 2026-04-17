@@ -254,6 +254,7 @@ creds.json
 
 # vscode
 .vscode
+.vscode*
 
 # Audio assets too large
 any.wav
@@ -265,3 +266,7 @@ voice.py
 
 # FFmpeg Render build bash
 #render_build.sh
+
+# Gemini
+Gemini cog.txt
+gemini_cog_new.py

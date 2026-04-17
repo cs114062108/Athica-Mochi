@@ -29,8 +29,8 @@ class RateLimitFilter(logging.Filter):
         return True
 
 
-def create_logger() -> logging.Logger:
-    logger = logging.getLogger("BOT")
+def create_logger(name: str = "BOT", file: str = "log.txt") -> logging.Logger:
+    logger = logging.getLogger(name)
     logger.setLevel(logging.DEBUG if DEBUG else logging.WARNING)
 
     if logger.handlers:

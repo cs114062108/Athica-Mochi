@@ -50,6 +50,11 @@ else:
     Logger.info("Not on cloud, has app command guilds decorator")
     maybe_guilds = app_commands.guilds(*GUILDS)
 
+def disable_command(func):
+    """Disable the app command"""
+    return func
+disable_command = app_commands.guilds(*[])
+
 def handle_429(func):
     """
     自定義裝飾器：專門用來捕捉並處理 429 錯誤。
@@ -82,5 +87,6 @@ __all__ = [
     "send_error_ctx",
     "run_blocking",
     "maybe_guilds",
+    "disable_command",
     "handle_429"
 ]
