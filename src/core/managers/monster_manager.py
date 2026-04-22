@@ -27,7 +27,7 @@ class MonsterManager():
     
     def __init__(self, spread_manager: SpreadManager):
         self.spread_manager = spread_manager
-        # 請確保在環境變數或這裡填入正確的試算表名稱
+        # Please ensure that the correct spreadsheet name is entered in the environmental variables or here.
         self.spreadsheet_name = MONSTER_SPREADSHEET_NAME
     
     def get_monster_by_index(self, index: int, wild: bool) -> Monster:

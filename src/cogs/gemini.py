@@ -21,6 +21,7 @@ class AICog(commands.Cog):
 
     @app_commands.command(name="chat_stream", description="Engage in conversation with AI (typing effect supported)")
     @app_commands.describe(prompt="What you want to say to AI")
+    @helper.maybe_guilds
     async def chat_strean(self, interaction: discord.Interaction, prompt: str):
         """
         Main chat command. Dynamically updates the response message to simulate typing.

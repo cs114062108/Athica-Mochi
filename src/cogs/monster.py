@@ -65,7 +65,7 @@ class MonsterCog(commands.Cog):
     # --- Spread Helpers ---
     @staticmethod
     def sync_get_or_create_worksheet(worksheet_name: str, headers: list[str]) -> Worksheet:
-        """取得或建立工作表 (sync)"""
+        """Get or create a worksheet (sync)"""
         if not spread_manager.client:
             return None
         
@@ -76,7 +76,7 @@ class MonsterCog(commands.Cog):
     
     @staticmethod
     async def get_or_create_worksheet(worksheet_name: str, headers: list[str]) -> Worksheet:
-        """取得或建立工作表"""
+        """Get or create a worksheet"""
         if not spread_manager.client:
             return None
         
@@ -141,13 +141,36 @@ class MonsterCog(commands.Cog):
         else:
             Logger.info(f"Guild {guild_id} doesn't have monster target channel, ignore it")
             return
+        
+        # Check if is prefix command (actually only check prefix)
+        content = message.content
+        if content.startswith('!') and len(content) >= 2:
+            next_char = content[1]
+            if (ord('A') <= next_char <= ord('Z')) or (ord('a') <= next_char <= ord('Z')):
+                Logger.info("Message may be prefix command, don't count")
+                return
+        
         self.guilds_message_count[guild_id] = self.guilds_message_count.get(guild_id, 0) + 1
         output = json.dumps(self.guilds_message_count, indent=2)
         print(output)
     
     # --- Slash Commands ---
+    @app_commands.command(name="monster_guilds_message_count_map", description="View monster guilds message count map (developer only) [monster]")
+    @helper.maybe_guilds
+    async def view_monster_guilds_message_count_map(self, interaction: discord.Interaction):
+        # Check owner
+        condition = await self.bot.is_owner(interaction.user)
+        if not condition:
+            await interaction.response.send_message(f"{interaction.user.mention} You are not my developer!")
+            return
+        
+        msg_str = f"{interaction.user.mention} Developer, here is the monster guilds message count map:" + '\n'
+        map_str = json.dumps(self.guilds_message_count, indent=2)
+        msg_str += f"```\n{map_str}\n```"
+        msg_str += f"Current guild id: `{interaction.guild_id}`"
+        await interaction.response.send_message(msg_str, ephemeral=True)
+    
     @app_commands.command(name="set_monster_target_channel", description="Set a channel for monster [monster]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     @app_commands.guild_only()
     async def set_monster_target_channel(self, interaction: discord.Interaction):
@@ -167,7 +190,6 @@ class MonsterCog(commands.Cog):
             await interaction.followup.send("Monster channel in this server has already been set!")
     
     @app_commands.command(name="check_monster_target_channel", description="Check if a channel in a server is the monster target channel [monster]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     @app_commands.guild_only()
     async def check_monster_target_channel(self, interaction: discord.Interaction):
@@ -183,7 +205,6 @@ class MonsterCog(commands.Cog):
             await interaction.response.send_message("The monster target channel of the server has not been set yet!")
     
     @app_commands.command(name="summon_monster_random", description="Summon a random monster from local [monster]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     @app_commands.guild_only()
     async def summon_monster_random(self, interaction: discord.Interaction):

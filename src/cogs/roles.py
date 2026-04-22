@@ -112,20 +112,22 @@ class Roles(commands.Cog):
     
     # --- Slash Commands and events and fucntions for colour reaction role ---
     # -- Slash command --
-    @app_commands.command(name="colour_role_msg_map", description="Create a message that lets users pick a colour role, bot developer only [roles]")
-    #@app_commands.guilds(*GUILDS)
+    @app_commands.command(name="colour_role_msg_map", description="Create a message that lets users pick a colour role (developer only) [roles]")
     @helper.maybe_guilds
     async def colour_role_msg_map(self, interaction: discord.Interaction):
+        # Check owner
         condition = await self.bot.is_owner(interaction.user)
         if not condition:
             await interaction.response.send_message(f"{interaction.user.mention} You are not my developer!")
             return
-        await interaction.response.send_message(f"{interaction.user.mention} Developer, here is the colour role message id map:", ephemeral=True)
+        
+        msg_str = f"{interaction.user.mention} Developer, here is the colour role message id map:" + '\n'
         map_str = json.dumps(self.colour_role_message_id_map, indent=2)
-        await interaction.followup.send(f"```\n{map_str}\n```", ephemeral=True)
+        msg_str += f"```\n{map_str}\n```"
+        msg_str += f"Current guild id: `{interaction.guild_id}`"
+        await interaction.response.send_message(msg_str, ephemeral=True)
     
     @app_commands.command(name="colour_roles", description="Create a message that lets users pick a colour role, server admin only [roles]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     @app_commands.guild_only()
     async def colour_roles(self, interaction: discord.Interaction):

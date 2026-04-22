@@ -39,13 +39,14 @@ class BotEngine(commands.Bot):
             self.my_guilds = []
         
         # cogs
-        self.initial_extensions= []
+        self.initial_extensions = []
         for filename in os.listdir("./src/cogs"):
             if filename.endswith(".py"):
                 self.initial_extensions.append("src.cogs." + filename[:-3]) # import cogs like module
         print(self.initial_extensions)
 
     async def setup_hook(self):
+        """Run when setting up"""
         # Load cogs
         Logger.info(f"Loading {len(self.initial_extensions)} cog files")
         count = 0
@@ -110,7 +111,7 @@ class BotEngine(commands.Bot):
         # Load slash commands
         try:
             # Preparing Presence
-            ready = discord.Activity(type=discord.ActivityType.listening, name="On preparing...")
+            ready = discord.Activity(type=discord.ActivityType.listening, name="Syncing app commands...")
             await self.change_presence(status=discord.Status.do_not_disturb, activity=ready)
             
             Logger.info("Try syncing... might take a while")
@@ -161,6 +162,10 @@ class BotEngine(commands.Bot):
             self.synced = True
             
             if ctx: await ctx.send("Yay, synced!")
+            
+            # Call resource_manager
+            Logger.info("App commands synced, call resource manager to fetch app commands")
+            await resource_manager.fetch_app_commands()
         except Exception as e:
             Logger.warning(f"Error syncing slash commands: {e}")
         finally:

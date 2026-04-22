@@ -67,4 +67,11 @@
              helper: maybe_guilds decorator
              === Git Pushed === -- Fix: /help get app commands id, maybe_guilds decorator
 
+[2025/04/22] help: now use resource_manager to get app commands
+             resource_manager: added async fetch_app_commands(), async get_app_commands()
+             BotEngine: Call resource_manager to fetch_app_commands after syncing app commands
+[2025/04/22] monster cog: added app command monster_guilds_message_count_map
+             monster cog: if message may be prefix command, don't count
+             === Git Pushed === -- /help command list app commands sync
+
              abcdefghijklmnopqrstuvwxyz

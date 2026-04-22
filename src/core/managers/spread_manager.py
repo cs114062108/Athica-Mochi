@@ -28,9 +28,9 @@ class SpreadManager():
         self.creds = None
         self.client = None
         
-        # 初始化連線
+        # Initialize connection
         try:
-            # 確保專案目錄下有 creds.json
+            # Ensure that creds.json exists in the project directory
             #self.creds = Credentials.from_service_account_file('creds.json', scopes=self.scope)
             
             # If json is already loaded
@@ -39,7 +39,7 @@ class SpreadManager():
                 creds_dict = json.loads(creds_json)
             else:
                 creds_dict = loader.load_data("creds.json", is_asset=False)
-            #print(type(creds_dict))
+            
             self.creds = Credentials.from_service_account_info(creds_dict, scopes=self.scope)
             self.client = gspread.authorize(self.creds)
             Logger.info("✅ Google Sheets API connected!")
@@ -57,10 +57,10 @@ class SpreadManager():
             Logger.info(f"Got spread '{spreadsheet_name}'")
             return spread
         except gspread.exceptions.SpreadsheetNotFound:
-            Logger.warning(f"❌ Cannot find spreadsheet:'{spreadsheet_name}'。請檢查名稱是否正確，且已分享權限給 Service Account。")
+            Logger.warning(f"❌ Cannot find spreadsheet:'{spreadsheet_name}'. Please check that the name is correct and that permissions have been shared with the Service Account.")
             return None
         except Exception as e:
-            Logger.warning(f"❌ 開啟試算表時發生未知錯誤: {e}")
+            Logger.warning(f"❌ An unknown error occurred while opening the spreadsheet: {e}")
             return None
     
     def sync_creat_worksheet(self, spread: Spreadsheet, worksheet_name: str, headers: list[str]) -> Worksheet:
@@ -70,9 +70,9 @@ class SpreadManager():
         return new_sheet
     
     async def run_blocking(self, func, *args):
-        """輔助工具：將同步函式丟進線程池執行"""
+        """Auxiliary tool: Add synchronized functions to a thread pool for execution."""
         loop = asyncio.get_running_loop()
-        # 使用 partial 固化參數，交給預設的 Executor 執行
+        # Use partial fixed parameters to assign the task to a pre-defined Executor for execution.
         return await loop.run_in_executor(None, functools.partial(func, *args))
     
     # -- Get worksheet API --
@@ -86,7 +86,7 @@ class SpreadManager():
             return None
 
         try:
-            # 嘗試取得以name命名的分頁
+            # Try to retrieve the worksheet named after 'name'
             Logger.info(f"Getting worksheet '{worksheet_name}' from spread '{spreadsheet_name}'")
             worksheet = spread.worksheet(worksheet_name)
             Logger.info(f"Got worksheet '{worksheet_name}' from spread '{spreadsheet_name}'")
@@ -112,10 +112,10 @@ class SpreadManager():
             return None
 
         try:
-            # 嘗試取得以name命名的分頁
+            # Try to retrieve the worksheet named after 'name'
             return spread.worksheet(worksheet_name)
         except gspread.exceptions.WorksheetNotFound:
-            # 若不存在，則建立新分頁並初始化欄位
+            # If it does not exist, create a new worksheet and initialize the fields.
             new_sheet = self.sync_creat_worksheet(spread, worksheet_name, headers)
             return new_sheet
     
