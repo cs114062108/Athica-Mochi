@@ -4,6 +4,7 @@ from discord import app_commands
 from discord import User, Member
 from discord.ext.commands import Context
 import random
+from typing import Optional
 
 # API
 from src.data.api import *
@@ -52,8 +53,29 @@ class Image(commands.Cog):
             await message.channel.send("Nice sticker!")
     
     # --- Slash Commands ---
+    @app_commands.command(name="pass_image_test", description="Pass image test [Image]")
+    @app_commands.describe(text="Text to pass", image="Image to pass (Optional)")
+    @helper.maybe_guilds
+    async def pass_image_test(self, interaction: discord.Interaction, text: str,
+                              image: Optional[discord.Attachment] = None):
+        await interaction.response.defer(thinking=True)
+        
+        msg_str = f"**Text**: `{text}`\n"
+        
+        if image and hasattr(image, "url"):
+            msg_str += f"**Image**: I see an attachment"
+            if any(image.filename.lower().endswith(ext) for ext in ['png', 'jpg', 'jpeg', 'webp']):
+                msg_str += ", and it is an image"
+            else:
+                msg_str += ", but it is not an image"
+            msg_str += "\n"
+            msg_str += image.url
+        else:
+            msg_str += f"**Image**: I don't see an attachment"
+        
+        await interaction.followup.send(msg_str)
+    
     @app_commands.command(name="list_monster_images", description="List monster image files from local [image]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def list_monster_slash(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
@@ -70,7 +92,6 @@ class Image(commands.Cog):
         await interaction.followup.send(f"```\n{output}\n```", ephemeral=True)
     
     @app_commands.command(name="random_monster_image", description="Random monster image from local [image]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def random_monster_image(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
@@ -95,7 +116,6 @@ class Image(commands.Cog):
             await interaction.followup.send(f"Error sending image: {image_path}")
     
     @app_commands.command(name="list_cat_images", description="List cat image files from local [image]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def list_cat_slash(self, interaction: discord.Interaction):
         condition = await self.bot.is_owner(interaction.user)
@@ -112,7 +132,6 @@ class Image(commands.Cog):
         await interaction.followup.send(f"```\n{output}\n```", ephemeral=True)
     
     @app_commands.command(name="random_cat_image", description="Random cat image from local [image]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def random_cat_image(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
@@ -144,7 +163,6 @@ class Image(commands.Cog):
         ][:25] # Always slice to 25!
     
     @app_commands.command(name="cat_image", description="Random cat image from local [image]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     @app_commands.describe(image_path="The food you want to eat")
     @app_commands.autocomplete(image_path=cat_autocomplete)

@@ -97,7 +97,10 @@ class Help(commands.Cog):
                 # ID not found (maybe it was just synced and hasn't been captured yet), showing as a regular code block.
                 cmd_mention = f"`/{cmd.name}`"
             
-            cmd_entry = f"{cmd_mention}: {cmd.description}"
+            if hasattr(cmd, "description"):
+                cmd_entry = f"{cmd_mention}: {cmd.description}"
+            else:
+                cmd_entry = f"{cmd_mention}: (no description available)"
 
             if cog_name not in categories:
                 categories[cog_name] = []

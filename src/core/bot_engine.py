@@ -103,7 +103,7 @@ class BotEngine(commands.Bot):
             if ctx: await ctx.send("Already syncing!")
             return
         
-        if self.syncing:
+        if self.synced:
             Logger.info("Has already synced!")
             if ctx: await ctx.send("Has already synced!")
             return
@@ -159,6 +159,7 @@ class BotEngine(commands.Bot):
                 Logger.info(f"Copied all {global_shash_cnt} global slash commands to guild {self.guild.id}")
                 print("-----------------------------------------------")
             
+            self.syncing = False
             self.synced = True
             
             if ctx: await ctx.send("Yay, synced!")

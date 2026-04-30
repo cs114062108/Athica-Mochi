@@ -270,3 +270,7 @@ voice.py
 # Gemini
 Gemini cog.txt
 gemini_cog_new.py
+
+# Context Menu test
+utility.py
+menu.py

@@ -1,6 +1,7 @@
 import discord
 from discord.ext import commands
 from discord import app_commands
+from typing import Optional
 
 # Time counting
 import time
@@ -18,11 +19,12 @@ from src.utils import helper
 class AICog(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
-
+    
     @app_commands.command(name="chat_stream", description="Engage in conversation with AI (typing effect supported)")
-    @app_commands.describe(prompt="What you want to say to AI")
+    @app_commands.describe(prompt="What you want to say to AI", image="Optional, upload an image to AI")
     @helper.maybe_guilds
-    async def chat_strean(self, interaction: discord.Interaction, prompt: str):
+    async def chat_strean(self, interaction: discord.Interaction, prompt: str,
+                          image: Optional[discord.Attachment] = None):
         """
         Main chat command. Dynamically updates the response message to simulate typing.
         """
@@ -38,6 +40,17 @@ class AICog(commands.Cog):
             color=0x3498db
         )
         embed.set_author(name=f"{interaction.user.display_name}'s question", icon_url=interaction.user.display_avatar.url)
+        if image:
+            embed.set_image(url=image.url)
+        # Properly formatted code block without causing parser errors
+        prompt_preview = prompt[:1000]
+        embed.add_field(
+            name="❓ your question", 
+            value=f"```\n{prompt_preview}\n```", 
+            inline=False
+        )
+        
+        embed.set_footer(text="Powered by Gemini 3 Flash")
         
         # Initial message send
         await interaction.followup.send(embed=embed)
@@ -49,7 +62,7 @@ class AICog(commands.Cog):
 
         try:
             # Consume chunks from the service generator
-            async for current_full_text in gemini_ai.get_streaming_response(user_id, prompt):
+            async for current_full_text in gemini_ai.get_streaming_response(user_id, prompt, image):
                 full_text = current_full_text
                 
                 # Check if it's time to update the UI
@@ -65,6 +78,8 @@ class AICog(commands.Cog):
                 description=full_text,
                 color=0x2ecc71 # Green color for success
             )
+            if image:
+                final_embed.set_image(url=image.url)
             
             # Properly formatted code block without causing parser errors
             prompt_preview = prompt[:1000]
