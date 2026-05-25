@@ -74,4 +74,10 @@
              monster cog: if message may be prefix command, don't count
              === Git Pushed === -- /help command list app commands sync
 
+[2025/05/24] greetings: move on_guild_join() to here
+             trying to do code generate confirm
+             
+[2025/05/25] === Git Pushed === -- guild join code generate confirm
+             lalalalalala
+
              abcdefghijklmnopqrstuvwxyz

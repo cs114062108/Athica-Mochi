@@ -357,12 +357,13 @@ class MonsterCog(commands.Cog):
 
     @tasks.loop(minutes=5.0)
     async def wild_monster_task(self):
-        Logger.info("Try spawning a wild monster every 5 minutes!")
+        #Logger.info("Try spawning a wild monster every 5 minutes!")
         # Spawn the wild monster if messsage of guild met expectations
         for guild_id, channel_id in self.target_channel_id_map.items():
             # Check guild message count
             guild_message_count = self.guilds_message_count.get(guild_id, 0)
             if guild_message_count >= 5 or (not(IS_CLOUD) and guild_message_count > 0):
+                Logger.info("Try spawning a wild monster every 5 minutes!")
                 Logger.info(f"Guild {guild_id} message count {guild_message_count} met expectations, try to spawn wild monster")
                 self.guilds_message_count[guild_id] = 0
                 Logger.info("Message count cleared")

@@ -274,3 +274,8 @@ gemini_cog_new.py
 # Context Menu test
 utility.py
 menu.py
+
+# Test
+gen_code.py
+test.out
+arg_test.py

@@ -20,7 +20,7 @@ class SubmissionButtonsView(AutoDisableView):
     
     def __init__(self, interact: Interaction, timeout: float | None = 180):
         #super().__init__(timeout=None) # make buttons never expire
-        super().__init__(interact, timeout)
+        super().__init__(interact=interact, timeout=timeout)
         self.value = None
     
     @ui.button(label="Submit", style=discord.ButtonStyle.red, emoji="🔝")
@@ -72,7 +72,7 @@ class SubmissionDropdown(ui.Select):
 
 class SubmissionDropdownView(AutoDisableView):
     def __init__(self, interact: Interaction, timeout: float | None = 180):
-        super().__init__(interact, timeout)
+        super().__init__(interact=interact, timeout=timeout)
         self.add_item(SubmissionDropdown())
 
        
@@ -80,7 +80,7 @@ class ArrayButtonsView(AutoDisableView):
     items_list: list[str]
     
     def __init__(self, items_list: list[str], interact: Interaction, timeout: float | None = 180):
-        super().__init__(interact, timeout)
+        super().__init__(interact=interact, timeout=timeout)
         
         self.items_list = list(items_list)[:25] # Always slice to 25
         count = 0
@@ -131,7 +131,7 @@ class PaginatorView(AutoDisableView):
     total_pages: int
     
     def __init__(self, data_list: list[str], interact: Interaction, timeout: float | None = 180, items_per_page: int = 5):
-        super().__init__(interact, timeout)
+        super().__init__(interact=interact, timeout=timeout)
         self.data_list = data_list
         self.items_per_page = min(items_per_page, 20)
         self.current_page = 0
@@ -183,7 +183,7 @@ class PaginatorView(AutoDisableView):
 
 class UrlButtonView(AutoDisableView):
     def __init__(self, interact: discord.Interaction, timeout: float | None = 180):
-        super().__init__(interact, timeout)
+        super().__init__(interact=interact, timeout=timeout)
         # Create a button that acts as a link
         self.add_item(discord.ui.Button(
             label="Play Wordle!", 

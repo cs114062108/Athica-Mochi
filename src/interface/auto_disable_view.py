@@ -17,16 +17,19 @@ class AutoDisableView(ui.View):
     interact: Interaction # initial interaction
     message: Message | None # the message that the view is in
     
-    def __init__(self, interact: Interaction, timeout: float | None = 180):
+    def __init__(self, interact: Interaction | None = None, message: Message | None = None, timeout: float | None = 180):
         super().__init__(timeout=timeout)
         self.interact = interact
-        self.message = None
+        self.message = message
         
     async def send(self, content: Any | None = None, ephemeral: bool = False):
         """
         Make the view send itself and store the message
         Interaction must not be responded before
         """
+        if not self.interact: 
+            return
+        
         interaction = self.interact
         if not interaction.response.is_done():
             """

@@ -228,6 +228,7 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
 
 
 # -- When someone try to add the bot to their servers --
+"""
 @bot.event
 async def on_guild_join(guild: discord.Guild):
     # We wait a moment to ensure the log is processed, to check the inviter
@@ -237,7 +238,11 @@ async def on_guild_join(guild: discord.Guild):
             inviter = entry.user
             Logger.info(f"[SERVER INVITE] {inviter.name} added the bot to guild: {guild.name} ({guild.id})")
     except Exception as e:
-        Logger.warning(f"Error reading audit log: {e}")
+        Logger.warning(f"[SERVER INVITE] Error reading audit log: {e}")
+        await guild.system_channel.send("Whoever added me, you did not gave me admisnistrator access, I cannot read the audit log")
+    
+    if inviter:
+        await guild.system_channel.send(f"{inviter.mention} Hi, admin of this server {guild.name}!")
     
     # Check guild
     if guild.id not in GUILD_IDS:
@@ -253,6 +258,7 @@ async def on_guild_join(guild: discord.Guild):
             await guild.system_channel.send("I should not be in this server, bye!")
             await guild.leave()
             Logger.info("[SERVER INVITE] And you are NOT my developer, so I left")
+"""
 
 # Set default role color
 async def set_default_role_color(guild: discord.Guild, interaction: discord.Interaction | None = None):

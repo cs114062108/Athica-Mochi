@@ -182,7 +182,10 @@ class GeminiService:
 # Create a singleton instance
 gemini_ai = GeminiService()
 
-if __name__ == "__main__":
+
+if __name__ == "__main__":    
+    # Create a singleton instance
+    gemini_ai = GeminiService()
     
     async def print_response(response: AsyncGenerator[str, None]):
         got = False
