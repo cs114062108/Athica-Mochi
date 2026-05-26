@@ -86,12 +86,12 @@ class Greetings(commands.Cog):
         # Wait for code
         timeout = 60
         Logger.info("[SERVER INVITE] Sending view...")
-        code_view = CodeEnterView(code, inviter, guild, timeout=timeout)
-        await code_view.send(f"Enter the code I messaged you here in `{timeout}` seconds:")
+        code_enter_view = CodeEnterView(code, inviter, guild, timeout=timeout)
+        await code_enter_view.send(f"Enter the code I messaged you here in `{timeout}` seconds:")
         Logger.info("[SERVER INVITE] View sent!")
         #await asyncio.sleep(60)
-        await code_view.wait() # wait until view is interacted or timeouted
-        if code_view.granted:
+        await code_enter_view.wait() # wait until view is interacted or timeouted
+        if code_enter_view.granted:
             await guild.system_channel.send("Permission confirmed!")
             Logger.info("[SERVER INVITE] Permission confirmed")
             code_text = f"Code confirmed!" + '\n'
@@ -129,12 +129,12 @@ class Greetings(commands.Cog):
         
         # Wait for code
         Logger.info("Sending view...")
-        code_view = CodeEnterView(code, inviter, guild, ctx.channel, timeout=60)
-        await code_view.send("Enter the code I messaged you here:")
+        code_enter_view = CodeEnterView(code, inviter, guild, ctx.channel, timeout=60)
+        await code_enter_view.send("Enter the code I messaged you here:")
         Logger.info("View sent!")
         #await asyncio.sleep(60)
-        await code_view.wait() # wait until view is interacted or timeouted
-        if code_view.granted:
+        await code_enter_view.wait() # wait until view is interacted or timeouted
+        if code_enter_view.granted:
             await ctx.send("Permission confirmed!")
             code_text = f"Code confirmed!" + '\n'
         else:
@@ -175,15 +175,14 @@ class Greetings(commands.Cog):
     
     # --- Slash Commands ---
     @app_commands.command(name="hello", description="Say hello to the world! [greetings]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def say_hello(self, interaction: discord.Interaction):
         await interaction.response.send_message("Hello world by a slash command from a cog!")
 
     @app_commands.command(name="send_text", description="Send some text! [greetings]")
     @app_commands.describe(text="Message text to send", delete_after="Delete after seconds")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def send_text(self, interaction: discord.Interaction, text: str, delete_after: int = 0):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer(ephemeral=True)

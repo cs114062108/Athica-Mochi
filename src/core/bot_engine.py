@@ -119,8 +119,11 @@ class BotEngine(commands.Bot):
             
             self.syncing = True
             
+            test_global_on_local = True
+            on_cloud = IS_CLOUD or test_global_on_local
+            
             # sync
-            if not IS_CLOUD:
+            if not on_cloud:
                 Logger.info("Not on cloud, copy to guilds")
                 local_count = 0
                 for guild in self.my_guilds:
@@ -148,7 +151,7 @@ class BotEngine(commands.Bot):
                     print(owner_id)
             
             # copy global
-            if not IS_CLOUD:
+            if not on_cloud:
                 print("-----------------------------------------------")
                 Logger.info("Not on cloud, copy global slash commands to guild")
                 Logger.info(f"Copying all global slash commands to guild {self.guild.id}")

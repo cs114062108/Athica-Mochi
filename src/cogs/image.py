@@ -50,7 +50,16 @@ class Image(commands.Cog):
         
         # Stickers
         if message.stickers:
-            await message.channel.send("Nice sticker!")
+            await message.channel.send("Nice stickers!")
+            Logger.info(f"User: {message.author.name} sent me stickers")
+            for sticker in message.stickers:
+                Logger.info(f"Sticker name: {sticker.name} | ID: {sticker.id} | format: {sticker.format}")
+            sticker_id = 755244649655959615
+            aff_sticker = self.bot.get_sticker(id=sticker_id)
+            if not aff_sticker:
+                sticker = await self.bot.fetch_sticker(sticker_id)
+            if aff_sticker:
+                await message.channel.send(stickers=[aff_sticker])
     
     # --- Slash Commands ---
     @app_commands.command(name="pass_image_test", description="Pass image test [Image]")
@@ -93,6 +102,7 @@ class Image(commands.Cog):
     
     @app_commands.command(name="random_monster_image", description="Random monster image from local [image]")
     @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def random_monster_image(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
@@ -133,6 +143,7 @@ class Image(commands.Cog):
     
     @app_commands.command(name="random_cat_image", description="Random cat image from local [image]")
     @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def random_cat_image(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()

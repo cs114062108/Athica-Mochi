@@ -78,6 +78,13 @@
              trying to do code generate confirm
              
 [2025/05/25] === Git Pushed === -- guild join code generate confirm
-             lalalalalala
+             By gemini: bot_in_guild() decorator, check if bot is a member at guild
+             cogs implied
+             helper, Help, BotEngine, resource_manager: Now I want to test global commands even not on cloud
+             Help(Cog): /help command category autocomplete filter
+
+[2025/05/26] === Git Pushed === -- guild join code generate confirm
+             By gemini: bot_in_guild() decorator, check if bot is a member at guild
+             === Git Pushed === -- app command check if bot is a member at guild, release context menus
 
              abcdefghijklmnopqrstuvwxyz

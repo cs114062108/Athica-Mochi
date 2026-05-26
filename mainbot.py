@@ -19,6 +19,7 @@ from src.data.api import *
 from src.utils import Logger
 # Helper
 from src.utils import send_error, send_error_ctx
+from src.utils import helper
 
 # Bot Engine
 from src.core.bot_engine import BotEngine
@@ -192,6 +193,7 @@ async def developer_eval_slash(interaction: discord.Interaction):
 
 @bot.tree.command(name="set_default_color", description="Set the bot's default color, Developer only command {main}", guilds=GUILDS)
 @app_commands.guild_only()
+@helper.bot_in_guild()
 async def set_default_color(interaction: discord.Interaction):
     condition = await bot.is_owner(interaction.user)
     if not condition:
@@ -217,6 +219,10 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
         await send_error(interaction, msg_str)
         Logger.info(msg_str)
         Logger.info(error)
+    elif isinstance(error, helper.BotNotInGuildError):
+        await send_error(interaction, error)
+        Logger.warning(type(error))
+        Logger.warning(error)
     else:
         # Log the error so you can see what went wrong in the console
         Logger.warning("Unhandled Slash Command Error:")

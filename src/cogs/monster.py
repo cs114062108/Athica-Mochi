@@ -173,6 +173,7 @@ class MonsterCog(commands.Cog):
     @app_commands.command(name="set_monster_target_channel", description="Set a channel for monster [monster]")
     @helper.maybe_guilds
     @app_commands.guild_only()
+    @helper.bot_in_guild()
     async def set_monster_target_channel(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
@@ -190,8 +191,9 @@ class MonsterCog(commands.Cog):
             await interaction.followup.send("Monster channel in this server has already been set!")
     
     @app_commands.command(name="check_monster_target_channel", description="Check if a channel in a server is the monster target channel [monster]")
-    @helper.maybe_guilds
     @app_commands.guild_only()
+    @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def check_monster_target_channel(self, interaction: discord.Interaction):
         guild_id = interaction.guild_id
         channel_id = interaction.channel_id
@@ -205,8 +207,9 @@ class MonsterCog(commands.Cog):
             await interaction.response.send_message("The monster target channel of the server has not been set yet!")
     
     @app_commands.command(name="summon_monster_random", description="Summon a random monster from local [monster]")
-    @helper.maybe_guilds
     @app_commands.guild_only()
+    @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def summon_monster_random(self, interaction: discord.Interaction):
         # Check developer
         condition = await self.bot.is_owner(interaction.user)
@@ -388,6 +391,8 @@ class MonsterCog(commands.Cog):
     
     # -- Summon Monster Helper --
     async def summon_monster(self, channel: discord.TextChannel, summoned: bool = False) -> bool:
+        if not channel: return
+        
         image_paths = loader.list_image("monsters")
         image_choice = random.choice(image_paths)
         image_path = "monsters/" + image_choice

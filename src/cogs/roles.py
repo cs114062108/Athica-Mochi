@@ -128,8 +128,9 @@ class Roles(commands.Cog):
         await interaction.response.send_message(msg_str, ephemeral=True)
     
     @app_commands.command(name="colour_roles", description="Create a message that lets users pick a colour role, server admin only [roles]")
-    @helper.maybe_guilds
     @app_commands.guild_only()
+    @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def colour_roles(self, interaction: discord.Interaction):
         # Check guild
         guild_id = interaction.guild_id

@@ -44,9 +44,9 @@ class StoreDataSheets(commands.Cog):
     # --- Slash Commands ---
     @app_commands.command(name="save_data_to_spread", description="Store message data to spreadsheet [spreads]")
     @app_commands.describe(content="Message content to store")
-    #@app_commands.guilds(*GUILDS)
-    @helper.maybe_guilds
     @app_commands.guild_only()
+    @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def save_data(self, interaction: discord.Interaction, content: str):
         if not spread_manager.client:
             await interaction.response.send_message("❌ API not set, feature unavailable.", ephemeral=True)
@@ -73,9 +73,9 @@ class StoreDataSheets(commands.Cog):
             await interaction.followup.send("❌ Data storing failed, please check the Log", ephemeral=True)
 
     @app_commands.command(name="read_data_from_spread", description="Read data from spreadsheet [spreads]")
-    #@app_commands.guilds(*GUILDS)
-    @helper.maybe_guilds
     @app_commands.guild_only()
+    @helper.maybe_guilds
+    @helper.bot_in_guild()
     async def read_data(self, interaction: discord.Interaction):
         if not spread_manager.client:
             await interaction.response.send_message("❌ API not set, feature unavailable.", ephemeral=True)

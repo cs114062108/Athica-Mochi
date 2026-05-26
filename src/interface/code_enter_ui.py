@@ -82,6 +82,11 @@ class CodeEnterView(AutoDisableView):
     
     @ui.button(label="Enter code!", style=discord.ButtonStyle.primary)
     async def open_modal(self, interaction: discord.Interaction, button: ui.Button):
+        # Check user
+        if interaction.user != self.inviter:
+            await interaction.response.send_message("No, not you!", ephemeral=True)
+            return
+        
         # Use send_modal to pop the window up!
         Logger.info("Try send modal")
         try:

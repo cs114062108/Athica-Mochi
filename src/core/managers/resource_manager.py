@@ -48,7 +48,9 @@ class ResourceManager:
         
         # fetch_commands will return a List[AppCommand]
         # Only these items have genuine IDs
-        if not IS_CLOUD:
+        test_global_on_local = True
+        on_cloud = IS_CLOUD or test_global_on_local
+        if not on_cloud:
             # Fetching guild-specific commands
             self._synced_commands = await self.bot.tree.fetch_commands(guild=GUILD)
         else:
