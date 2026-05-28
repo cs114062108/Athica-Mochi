@@ -131,9 +131,13 @@ class Help(commands.Cog):
         await interaction.response.defer()
         
         # Establishing the Embed
+        if category:
+            partial = "part of "
+        else:
+            partial = ""
         embed = discord.Embed(
             title="📖 Robot Instruction Description Menu",
-            description="以下是目前所有已註冊的斜線指令，系統會自動更新：",
+            description=f"The following are {partial}all of the currently registered forward slash commands, the system will update automatically:",
             color=0x3498db  # blue
         )
 
@@ -151,12 +155,15 @@ class Help(commands.Cog):
             categories[cat_name] = cmd_list[:5]
         """
         
-        
+        cat_cmd_count = 0
         # 3. Add the categorized data to the Embed Field
         for cat_name, cmd_list in self.categories.items():
             # Filter category
             if category and (cat_name != category):
                 continue
+            
+            if category:
+                cat_cmd_count += len(cmd_list)
             
             embed.add_field(
                 name=cat_name,
@@ -164,14 +171,14 @@ class Help(commands.Cog):
                 inline=False
             )
         
-        if category:
-            pass
-        else:
-            pass
-        
         cmd_count = len(self.all_commands)
         
-        embed.set_footer(text=f"請求者: {interaction.user.display_name} | 總計 {cmd_count} 個指令", icon_url=interaction.user.display_avatar.url)
+        if category:
+            count_text = f"{cat_cmd_count}/{cmd_count}"
+        else:
+            count_text = f"{cmd_count}"
+        
+        embed.set_footer(text=f"Requester: {interaction.user.display_name} | Total {count_text} commands", icon_url=interaction.user.display_avatar.url)
 
         await interaction.followup.send(embed=embed)
 

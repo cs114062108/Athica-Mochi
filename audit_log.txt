@@ -87,4 +87,8 @@
              By gemini: bot_in_guild() decorator, check if bot is a member at guild
              === Git Pushed === -- app command check if bot is a member at guild, release context menus
 
+[2025/05/28] AutoDisableView: deal with original message not found error
+             UIcog(), UrlButtonView(): supports custom url, note that url button does not trigger an interaction
+             === Git Pushed === -- help command fully english, fix auto disable not found error, url button support custom url and won't timeout
+
              abcdefghijklmnopqrstuvwxyz

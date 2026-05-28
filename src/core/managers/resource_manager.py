@@ -82,6 +82,8 @@ class ResourceManager:
             self.bot_emojis_got = True
         else:
             Logger.warning("Bot is not Bot")
+        
+        return self.bot_emojis
     
     async def get_bot_emoji(self, emoji_name: str) -> dc.Emoji | None:
         await self.get_bot_emojis()

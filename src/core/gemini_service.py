@@ -58,7 +58,7 @@ class GeminiService:
         """
         if not self.model:
             return "❌ AI Service is not initialized. Please check API Key."
-
+        
         # Initialize or retrieve the chat session for this specific user
         if user_id not in self.chat_sessions:
             # You can add a system instruction here if needed via 'history' or model init

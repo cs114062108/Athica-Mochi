@@ -25,14 +25,14 @@ class SubmissionButtonsView(AutoDisableView):
     
     @ui.button(label="Submit", style=discord.ButtonStyle.red, emoji="🔝")
     async def submit(self, interaction: Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("Thank you for submitting", ephemeral=False)
+        await interaction.response.send_message(f"{interaction.user.mention} Thank you for submitting", ephemeral=False)
         self.value = True
         #self.stop() # ui.View.stop() is not async
         await self.stop() # but AutoDisableView(ui.View).stop() is
     
     @ui.button(label="You should submit", style=discord.ButtonStyle.blurple, emoji="⬇️")
     async def shouldsubmit(self, interaction: Interaction, button: discord.ui.Button):
-        await interaction.response.send_message("There is only one option and that is to submit", ephemeral=False)
+        await interaction.response.send_message(f"{interaction.user.mention} There is only one option and that is to submit", ephemeral=False)
         self.value = False
         #self.stop()
         await self.stop()
@@ -59,11 +59,11 @@ class SubmissionDropdown(ui.Select):
         # Selected
         match (self.values[0]):
             case "0":
-                await interaction.followup.send("Thank you for submitting")
+                await interaction.followup.send(f"{interaction.user.mention} Thank you for submitting")
             case "1":
-                await interaction.followup.send("Thank you for double submitting")
+                await interaction.followup.send(f"{interaction.user.mention} Thank you for double submitting")
             case "2":
-                await interaction.followup.send("Thank you for triple submitting")
+                await interaction.followup.send(f"{interaction.user.mention} Thank you for triple submitting")
         
         # Wait 5 seconds and reset it
         #await asyncio.sleep(5)
@@ -117,7 +117,7 @@ class ArrayButtonsView(AutoDisableView):
             selected = self.items_list[index]
             print(f"index = {index}")
             print(interaction.data)
-            await interaction.response.send_message(f"You picked: {selected}!")
+            await interaction.response.send_message(f"{interaction.user.mention} You picked: {selected}!")
         except Exception as error:
             Logger.warning("Callback error!")
             Logger.warning(type(error))
@@ -169,7 +169,7 @@ class PaginatorView(AutoDisableView):
             self.add_item(next_btn)
 
     async def item_callback(self, interaction: discord.Interaction):
-        await interaction.response.send_message(f"You selected an item!", ephemeral=True)
+        await interaction.response.send_message(f"{interaction.user.mention} You selected an item!", ephemeral=True)
 
     async def prev_page(self, interaction: discord.Interaction):
         self.current_page -= 1
@@ -182,10 +182,28 @@ class PaginatorView(AutoDisableView):
         await interaction.response.edit_message(view=self)
 
 class UrlButtonView(AutoDisableView):
-    def __init__(self, interact: discord.Interaction, timeout: float | None = 180):
+    label: str = "Play Wordle!"
+    url: str = "https://www.nytimes.com/games/wordle"
+    
+    def __init__(self, interact: discord.Interaction, 
+                 label: str | None = None,
+                 url: str | None = None,
+                 timeout: float | None = None):
         super().__init__(interact=interact, timeout=timeout)
+
+        if label:
+            self.label = label
+        if url:
+            self.url = url
+        
         # Create a button that acts as a link
-        self.add_item(discord.ui.Button(
-            label="Play Wordle!", 
-            url="https://www.nytimes.com/games/wordle"
-        ))   
+        url_button = discord.ui.Button(
+            label=self.label, 
+            url=self.url
+        )
+        url_button.callback = self.button_callback
+        self.add_item(url_button)
+    
+    async def button_callback(self, interaction: discord.Interaction):
+        Logger.info(f"{interaction.user.display_name} touched the url button!")
+

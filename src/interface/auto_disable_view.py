@@ -70,11 +70,17 @@ class AutoDisableView(ui.View):
             #await self.message.reply("View timeout")
         """
         
-        if not self.message:
-            interaction = self.interact
-            await interaction.edit_original_response(view=self)
-        else:
-            await self.message.edit(view=self)
+        # edit message and deal with not found
+        try:
+            if not self.message:
+                interaction = self.interact
+                await interaction.edit_original_response(view=self)
+            else:
+                await self.message.edit(view=self)
+        except Exception as error:
+            Logger.warning("Auto disable error editing original message")
+            Logger.warning(type(error))
+            Logger.warning(error)
     
     @override
     async def stop(self): # or else it will never timeout

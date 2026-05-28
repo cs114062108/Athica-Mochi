@@ -193,18 +193,18 @@ class BotEngine(commands.Bot):
         
         # 1. 判斷是否為個人私訊 (DM)
         if message.guild is None:
-            Logger.info(f"收到來自 {message.author} 的私訊：{message.content}")
+            Logger.info(f"Receives direct message from {message.author}: {message.content}")
             await message.author.send(f"Greetings {message.author.mention}! This is a reply in a personal chatroom!", delete_after=0.1)
             in_guild = False # 處理完私訊後結束，不跑後續邏輯
         
         # 2. 判斷是否為特定頻道 (Specific Channel)
         if message.channel.id == TARGET_CHANNEL_ID:
-            Logger.info(f"在指定頻道收到訊息：{message.content}")
-            await message.channel.send("偵測到指定頻道訊息，正在處理...")
+            Logger.info(f"Received message in target channel: {message.content}")
+            await message.channel.send("Detected message in target channel")
 
         # 3. 判斷是否為伺服器中的一般訊息 (Server-wide)
         else:
-            Logger.info(f"在伺服器 [{message.guild.name}] 的頻道 [{message.channel.name}] 收到 {message.author.display_name} {message.author} 的訊息")
+            Logger.info(f"In guild [{message.guild.name}] channel [{message.channel.name}] received message from {message.author.display_name} {message.author}")
             Logger.info(message.content)
             # 這裡可以實作全伺服器通用的功能，例如關鍵字偵測
             if not message.author.bot:

@@ -3,6 +3,7 @@ from discord.ext import commands
 from discord import app_commands
 from discord import Interaction, SelectOption
 from discord.ext.commands import has_permissions
+from typing import Optional
 
 # API
 from src.data.api import *
@@ -40,7 +41,7 @@ class UIcog(commands.Cog):
             await interaction.followup.send("Buttons timeout, no button pressed")
         elif view.value: # True
             Logger.info("Button 1")
-            await interaction.followup.send("Yay submitted")
+            await interaction.followup.send(f"Yay submitted")
         else: # False
             Logger.info("Button 2")
             await interaction.followup.send("Yayy you still submitted")
@@ -68,10 +69,13 @@ class UIcog(commands.Cog):
         await interaction.response.send_message(f"You have {len(array)} options:", view=view)
     
     @app_commands.command(name="url_button_test", description="Url button! [UI]")
+    @app_commands.describe(content="message_content", label="The button label", url="A custom url")
     @helper.maybe_guilds
-    async def url_button(self, interaction: discord.Interaction):
-        view = UrlButtonView(interaction, timeout=60)
-        await interaction.response.send_message("This is the url button!", view=view)
+    async def url_button(self, interaction: discord.Interaction, content: Optional[str] = None, label: Optional[str] = None, url: Optional[str] = None):
+        view = UrlButtonView(interaction, label=label, url=url, timeout=None)
+        msg_content = "This is the url button!"
+        if content: msg_content = content
+        await interaction.response.send_message(msg_content, view=view)
     
     @app_commands.command(name="embed_test", description="Embed demo! [UI]")
     @helper.maybe_guilds
