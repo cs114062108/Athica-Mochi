@@ -130,6 +130,8 @@ class Greetings(commands.Cog):
         # Wait for code
         Logger.info("Sending view...")
         code_enter_view = CodeEnterView(code, inviter, guild, ctx.channel, timeout=60)
+        #time = ctx.interaction.created_at.strftime("%M:%S")
+        #await ctx.send(f"Submitted time: {time}")
         await code_enter_view.send("Enter the code I messaged you here:")
         Logger.info("View sent!")
         #await asyncio.sleep(60)

@@ -31,15 +31,15 @@ class AICog(commands.Cog):
         # Defer the interaction immediately to prevent timeout
         await interaction.response.defer(thinking=True)
         
-        user_id = str(interaction.user.id)
-        Logger.info(f"AI Stream Request | User: {interaction.user.name} | Prompt: {prompt[:30]}...")
+        user = interaction.user
+        Logger.info(f"AI Stream Request | User: {user.name} | Prompt: {prompt[:30]}...")
 
         # Setup the loading embed
         embed = discord.Embed(
             description="⏳ Thinking...",
             color=0x3498db
         )
-        embed.set_author(name=f"{interaction.user.display_name}'s question", icon_url=interaction.user.display_avatar.url)
+        embed.set_author(name=f"{user.display_name}'s question", icon_url=user.display_avatar.url)
         if image:
             embed.set_image(url=image.url)
         # Properly formatted code block without causing parser errors
@@ -62,7 +62,9 @@ class AICog(commands.Cog):
 
         try:
             # Consume chunks from the service generator
-            async for current_full_text in gemini_ai.get_streaming_response(user_id, prompt, image):
+            user_id = str(interaction.user.id)
+            user = interaction.user
+            async for current_full_text in gemini_ai.get_streaming_response(user, prompt, image):
                 full_text = current_full_text
                 
                 # Check if it's time to update the UI
@@ -108,7 +110,8 @@ class AICog(commands.Cog):
         await interaction.response.defer()
         
         user_id = str(interaction.user.id)
-        response_text = await gemini_ai.get_response(user_id, message)
+        user = interaction.user
+        response_text = await gemini_ai.get_response(user, message)
         
         # Handle Discord's 2000 character limit
         if len(response_text) > 2000:

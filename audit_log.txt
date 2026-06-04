@@ -91,4 +91,9 @@
              UIcog(), UrlButtonView(): supports custom url, note that url button does not trigger an interaction
              === Git Pushed === -- help command fully english, fix auto disable not found error, url button support custom url and won't timeout
 
+[2025/05/29] GeminiService(): get_response() and get_streaming_response() now reads in user instead of user_id
+             AICog(): implied
+             Now gemini AI knows user's name
+             === Git Pushed === -- Gemini knows user name
+
              abcdefghijklmnopqrstuvwxyz
