@@ -41,12 +41,14 @@ class Image(commands.Cog):
                     if attachment.content_type.startswith('image'):
                         channel = message.channel
                         Logger.info(f"I see {message.author.display_name} uploaded an image: {attachment.filename}")
-                        try:
-                            #image_bytes = await attachment.read()
-                            await channel.send(attachment.url)
-                        except Exception as error:
-                            Logger.warning(error)
-                            await channel.send("Error!")
+                        # Only repeat image in dm, or it is kind of annoying
+                        if message.guild is None:
+                            try:
+                                #image_bytes = await attachment.read()
+                                await channel.send(attachment.url)
+                            except Exception as error:
+                                Logger.warning(error)
+                                await channel.send("Error!")
         
         # Stickers
         if message.stickers:
