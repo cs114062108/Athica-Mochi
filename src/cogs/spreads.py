@@ -31,11 +31,11 @@ class StoreDataSheets(commands.Cog):
     # --- Spread Helpers ---
     @staticmethod
     async def get_or_create_worksheet(guild_id: str) -> gspread.Worksheet:
-        """根據伺服器 ID 取得或建立工作表"""
+        """Retrieve or create a worksheet based on the server ID."""
         if not spread_manager.client:
             return None
         
-        # 請確保在環境變數或這裡填入正確的試算表名稱
+        # Please ensure the correct spreadsheet name is entered in the environment variables or here.
         spreadsheet_name = MESSAGE_SPREADSHEET_NAME
         headers = ["User_Name", "Time", "Content"]
         

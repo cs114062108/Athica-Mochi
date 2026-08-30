@@ -17,13 +17,57 @@ from src.utils import Logger
 from src.utils import helper
 
 class AICog(commands.Cog):
-    def __init__(self, bot):
+    bot: commands.Bot
+
+    def __init__(self, bot: commands.Bot):
         self.bot = bot
+
+    # --- Events ---
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        """Use gemini API directly in chat in some condition"""
+        # Not the bot itself
+        if message.author == self.bot.user:
+            return
+        
+        # Not another bot
+        if message.author.bot:
+            return
+
+        in_dm = not message.guild
+        condition = in_dm
+        if condition:
+            await self.call_chat(message)
+
+    # -- Helpers --
+    async def call_chat(self, message: discord.Message):
+        user = message.author
+        prompt = message.content
+        response_text = await gemini_ai.get_response(user, prompt)
+        await message.reply(response_text)
+
+    # --- App commands --
+    @app_commands.command(name="chat", description="Chat with Gemini AI")
+    @helper.maybe_guilds
+    async def chat(self, interaction: discord.Interaction, message: str):
+        """Command to chat with the AI"""
+        # Acknowledge the interaction first as AI might take time
+        await interaction.response.defer()
+        
+        user_id = str(interaction.user.id)
+        user = interaction.user
+        response_text = await gemini_ai.get_response(user, message)
+        
+        # Handle Discord's 2000 character limit
+        if len(response_text) > 2000:
+            await interaction.followup.send(response_text[:1990] + "...")
+        else:
+            await interaction.followup.send(response_text)
     
     @app_commands.command(name="chat_stream", description="Engage in conversation with AI (typing effect supported)")
     @app_commands.describe(prompt="What you want to say to AI", image="Optional, upload an image to AI")
     @helper.maybe_guilds
-    async def chat_strean(self, interaction: discord.Interaction, prompt: str,
+    async def chat_stream(self, interaction: discord.Interaction, prompt: str,
                           image: Optional[discord.Attachment] = None):
         """
         Main chat command. Dynamically updates the response message to simulate typing.
@@ -95,29 +139,12 @@ class AICog(commands.Cog):
             
             # Send final version without the cursor
             await interaction.edit_original_response(embed=final_embed)
-            Logger.info(f"Stream finished successfully for {interaction.user.name}")
+            Logger.info(f"Stream finished for {interaction.user.name}")
 
         except Exception as e:
             Logger.error(f"Cog error during streaming: {e}")
             error_embed = discord.Embed(description=f"❌ Error: {str(e)}", color=discord.Color.red())
             await interaction.edit_original_response(embed=error_embed)
-    
-    @app_commands.command(name="chat", description="Chat with Gemini AI")
-    @helper.maybe_guilds
-    async def chat(self, interaction: discord.Interaction, message: str):
-        """Command to chat with the AI"""
-        # Acknowledge the interaction first as AI might take time
-        await interaction.response.defer()
-        
-        user_id = str(interaction.user.id)
-        user = interaction.user
-        response_text = await gemini_ai.get_response(user, message)
-        
-        # Handle Discord's 2000 character limit
-        if len(response_text) > 2000:
-            await interaction.followup.send(response_text[:1990] + "...")
-        else:
-            await interaction.followup.send(response_text)
 
     @app_commands.command(name="reset_ai", description="Reset your AI chat history")
     @helper.maybe_guilds

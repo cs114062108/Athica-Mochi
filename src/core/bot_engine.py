@@ -14,11 +14,15 @@ from src.data.api import *
 from src.utils import Logger
 # Helper
 from src.utils.helper import send_error_ctx
+# Info
+from src.data.info import MonsterInfo
 
 class BotEngine(commands.Bot):
     # My guilds
     guild: discord.Object | None
     my_guilds: list[discord.Object]
+    # Owner
+    owner: discord.User | None
     # For cogs
     initial_extensions: list[str]
     # Sync app commands
@@ -37,6 +41,9 @@ class BotEngine(commands.Bot):
             self.my_guilds = guilds
         else:
             self.my_guilds = []
+
+        # Owner
+        self.owner = None
         
         # cogs
         self.initial_extensions = []
@@ -177,36 +184,55 @@ class BotEngine(commands.Bot):
             Logger.info(f"Current log in user: {self.user.name} (ID: {self.user.id})")
             game = discord.Game("Visual Studio Code CodeBlocks DevC++ IDLE Integration")
             await self.change_presence(status=discord.Status.online, activity=game)
-           
+
+    async def send_to_owner(self, msg_text: str) -> discord.Message | None:
+        message: discord.Message | None = None
+        if self.owner:
+            message = self.owner.send(msg_text)
+            Logger.info("Succeeded sent message to owner")
+        else:
+            Logger.warning("Failed, owner not found")
+        return message
+
+    @override
+    async def is_owner(self, user: discord.User):
+        is_bot_owner = await super().is_owner(user)
+
+        if not self.owner:
+            if is_bot_owner:
+                self.owner = self.user
+
+        return is_bot_owner
+      
     @override
     async def on_message(self, message: discord.Message):
-        """當有新訊息發生時觸發"""
+        """Triggers when a new message arrives."""
         in_guild = True
         
-        # 排除機器人自己的訊息，避免無窮迴圈
+        # Exclude the bot's own messages to avoid infinite loops.
         if message.author == self.user:
             return
 
-        # 排除對方也為機器人
+        # Exclude cases where the other party is also a bot
         if message.author.bot:
             return
         
-        # 1. 判斷是否為個人私訊 (DM)
+        # 1. Determine if it is a direct message (DM)
         if message.guild is None:
             Logger.info(f"Receives direct message from {message.author}: {message.content}")
-            await message.author.send(f"Greetings {message.author.mention}! This is a reply in a personal chatroom!", delete_after=0.1)
-            in_guild = False # 處理完私訊後結束，不跑後續邏輯
+            #await message.author.send(f"Greetings {message.author.mention}! This is a reply in a personal chatroom!", delete_after=0.1)
+            in_guild = False # Terminate after processing the private message; do not execute subsequent logic.
         
-        # 2. 判斷是否為特定頻道 (Specific Channel)
+        # 2. Determine if it is a specific channel
         if message.channel.id == TARGET_CHANNEL_ID:
             Logger.info(f"Received message in target channel: {message.content}")
             await message.channel.send("Detected message in target channel")
 
-        # 3. 判斷是否為伺服器中的一般訊息 (Server-wide)
+        # 3. Determine if it is a server-wide message
         else:
             Logger.info(f"In guild [{message.guild.name}] channel [{message.channel.name}] received message from {message.author.display_name} {message.author}")
             Logger.info(message.content)
-            # 這裡可以實作全伺服器通用的功能，例如關鍵字偵測
+            # Server-wide features, such as keyword detection, can be implemented here.
             if not message.author.bot:
                 if "help" in message.content.lower() and not("!help" in message.content.lower()):
                     await message.reply("Do you need help? Try using !help or !cmd to see the list of commands.")
@@ -216,7 +242,7 @@ class BotEngine(commands.Bot):
                     await message.reply(f"**Hi** *there*, {message.author.mention}!")
                     await message.channel.send(f"I am ||**{self.user.display_name}**||! Nice to meet you!")
             
-        # 確保指令 (如 !hello) 仍能被正確執行
+        # Ensure commands (e.g., !hello) are still executed correctly.
         if in_guild:
             await self.process_commands(message)
     

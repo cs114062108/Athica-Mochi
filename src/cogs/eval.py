@@ -28,9 +28,9 @@ class Eval(commands.Cog):
     
     # --- Prefix commands ---
     @commands.is_owner()
-    @commands.command(name="eval")
-    async def _eval(self, ctx: commands.Context, *, body: str):
-        """Evaluates python code"""
+    @commands.command(name="exec")
+    async def _exec(self, ctx: commands.Context, *, body: str):
+        """Executes python code"""
         env = {
             'ctx': ctx,
             'bot': self.bot,
@@ -128,14 +128,14 @@ class Eval(commands.Cog):
         else:
             await ctx.message.add_reaction('\u2705')
     
-    @_eval.error
-    async def _eval_error(self, ctx: commands.Context, error: commands.CommandError):
+    @_exec.error
+    async def _exec_error(self, ctx: commands.Context, error: commands.CommandError):
         if isinstance(error, commands.NotOwner):
             await ctx.send(f"{ctx.author.mention} You are not my owner or developer!")
             Logger.info(f"{ctx.author.display_name} {ctx.author.name} is not the bot's owner or developer!")
         else:
             await ctx.send("Oops, some error not handled!")
-            Logger.warning("Command !eval error not handled:")
+            Logger.warning("Command !exec error not handled:")
             Logger.warning(type(error))
             Logger.warning(str(error))
            

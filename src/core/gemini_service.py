@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import google.generativeai as genai
 from google.generativeai import ChatSession, GenerativeModel
 import discord
@@ -5,10 +7,11 @@ from discord import User, Member
 
 import asyncio
 import functools
-from typing import AsyncGenerator, Generator, Optional
+from typing import AsyncGenerator, Generator, Optional, Callable, Coroutine
 
-from src.data.api import GEMINI_API_KEY
+from src.data.api import *
 from src.utils import Logger
+from src.core.services import spread_manager
 
 class GeminiService:
     """
@@ -17,19 +20,39 @@ class GeminiService:
     """
     model: GenerativeModel
     chat_sessions: dict[str, ChatSession]
+    api_key: str | None
+    # Gemini tools
+    tools: list[Callable | Coroutine]
+    tools_dict: dict[str, Callable | Coroutine]
     
     def __init__(self):
         # Initialize the API configuration
-        if not GEMINI_API_KEY:
+        if IS_CLOUD:
+            self.api_key = GEMINI_API_KEY
+        else:
+            Logger.info("Not on cloud, use local key")
+            self.api_key = GEMINI_API_LOCAL_KEY
+        
+        if not self.api_key:
             Logger.warning("Gemini API Key is missing. AI features will be disabled.")
             return
-            
+
+        # Tools
+        self.tools = []
+        self.tools_dict = {}
+        self.get_tools()
+
+        instruction: str = f"""
+        You are a helpful discord assistent and also a family assistent. You won't make reponses that are too long. 
+        When detected Mandirin, please use Traditional Chinese to respond
+        """ 
+        
         try:
-            genai.configure(api_key=GEMINI_API_KEY)
+            genai.configure(api_key=self.api_key)
             
             # Use 'gemini-2.5-flash-preview-09-2025' for fast and cost-effective responses
             #model_tp = 'gemini-2.5-flash-preview-09-2025'
-            model_name = "gemini-3-flash-preview"
+            model_name = "gemini-3.7-flash"
             
             # Setting up generation config for better stability
             generation_config = {
@@ -42,7 +65,8 @@ class GeminiService:
             self.model = genai.GenerativeModel(
                 model_name=model_name,
                 generation_config=generation_config,
-                system_instruction="You are a helpful discord assistent. You won't make reponses that are too long. When detected Mandirin, please use Traditional Chinese to respond"
+                system_instruction=instruction,
+                tools=self.tools
             )
             
             Logger.info(f"Gemini model [{model_name}] instance created successfully.")
@@ -53,15 +77,28 @@ class GeminiService:
             Logger.error(f"Failed to initialize Gemini SDK: {e}")
             self.model = None
 
+    def get_tools(self):
+        from src.core.gemini_tools import __all__
+
+        self.tools = __all__
+        for tool in self.tools:
+            self.tools_dict[tool.__name__] = tool
+
     def get_chat_session(self, user: User | Member) -> ChatSession:
-        # Initialize or retrieve the chat session for this specific user
-        user_id = str(user.id)
+        if hasattr(user, "id"):
+            # Initialize or retrieve the chat session for this specific user
+            user_id = str(user.id)
+            user_name = str(user.display_name)
+        else:
+            user_id = str(user)
+            user_name = str(user)
         if user_id not in self.chat_sessions:
+            Logger.info(f"New chat session: {user_id}")
             # You can add a system instruction here if needed via 'history' or model init
             self.chat_sessions[user_id] = self.model.start_chat(
                 history=[
-                    {"role": "user", "parts": [f"Hello, you can call me {user.display_name}."]},
-                    {"role": "model", "parts": [f"Greetings, {user.display_name}! How can I assist you today?"]}
+                    {"role": "user", "parts": [f"Hello, you can call me {user_name}."]},
+                    {"role": "model", "parts": [f"Greetings, {user_name}! How can I assist you today?"]}
                 ]
             )
         return self.chat_sessions[user_id]
@@ -75,6 +112,7 @@ class GeminiService:
         
         # Initialize or retrieve the chat session for this specific user
         chat = self.get_chat_session(user)
+        chat.enable_automatic_function_calling = True
         
         # Retry logic: Exponential Backoff (1s, 2s, 4s...)
         max_retries = 5
@@ -88,6 +126,11 @@ class GeminiService:
                 
                 # Executing the synchronous SDK call without blocking the Discord heart-beat
                 response = await loop.run_in_executor(None, send_func)
+
+                fn_call = response.candidates[0].content.parts[0].function_call
+                if fn_call:
+                    Logger.info(f"Gemini required function: {fn_call.name}")
+                    Logger.info(f"Gemini passed arguments: {fn_call.args}")
                 
                 if response and response.text:
                     return response.text
@@ -97,8 +140,13 @@ class GeminiService:
             except Exception as e:
                 # Handle specific error cases (like safety filters or API limits)
                 error_msg = str(e)
+                if "429" in error_msg:
+                    error_msg = "\n" + error_msg
                 wait_time = 2 ** attempt
-                
+                retry_delay = 20
+                rate_limited = False
+
+                Logger.warning(f"Gemini API Error: {e.__class__.__name__}")
                 Logger.warning(f"Gemini API Error (Attempt {attempt+1}/{max_retries}): {error_msg}")
                 
                 # Check for common status codes in the error string
@@ -106,6 +154,7 @@ class GeminiService:
                     return f"❌ Model not found (404). Please verify the model name '{self.model.model_name}'."
                 if "429" in error_msg:
                     Logger.warning(f"Rate limit hit. Retrying in {wait_time}s...")
+                    rate_limited = True
                 if "403" in error_msg:
                     return "❌ Permission denied (403). Your API Key might not have access to this model."
 
@@ -114,11 +163,25 @@ class GeminiService:
                     return "❌ The AI is currently overwhelmed or unavailable. Please try again later."
                 
                 await asyncio.sleep(wait_time)
+                if rate_limited:
+                    await asyncio.sleep(retry_delay)
 
         return "❌ Unexpected error occurred in Gemini Service."
 
+    async def process_func_tool(self, name: str, args: list | tuple):
+        func = self.tools_dict.get(name)
+        if func:
+            if isinstance(func, Coroutine):
+                Logger.info(f"Processing CORO tool '{name}'")
+                return await func(*args)
+            else:
+                Logger.info(f"Processing tool '{name}'")
+                return func(*args)
+        Logger.warning(f"Tool named '{name}' not found")
+        return None
+
     async def get_streaming_response(self, user: User | Member, prompt: str,
-                                     attachment: Optional[discord.Attachment]) -> AsyncGenerator[str, None]:
+                                     attachment: Optional[discord.Attachment] = None) -> AsyncGenerator[str, None]:
         """
         Yields chunks of text as they are generated by the AI.
         """
@@ -150,6 +213,7 @@ class GeminiService:
             Logger.info("No image detected, use chat session")
             # Initialize or retrieve the chat session for this specific user
             chat = self.get_chat_session(user)
+            chat.enable_automatic_function_calling = False
             generate_func = functools.partial(chat.send_message, prompt, stream=True)
         
         try:
@@ -163,15 +227,23 @@ class GeminiService:
             
             full_text = ""
             for chunk in response:
-                if chunk.text:
+                fn_call = chunk.candidates[0].content.parts[0].function_call
+                if fn_call:
+                    Logger.info(f"Gemini required function: {fn_call.name}")
+                    Logger.info(f"Gemini passed arguments: {fn_call.args}")
+                    await self.process_func_tool(fn_call.name, fn_call.args)
+                elif chunk.text:
                     full_text += chunk.text
                     yield full_text # Yield the current accumulated text
                     
         except Exception as e:
             # Handle specific error cases (like safety filters or API limits)
             error_msg = str(e)
-            user_id = user.id
-            Logger.warning(f"Streaming Error for user {user_id}: {error_msg}")
+            if hasattr(user, "id"):
+                user_id = str(user.id)
+            else:
+                user_id = str(user)
+            Logger.warning(f"Streaming Error for user {user_id}: {"\n" if "429" in error_msg else ""}{error_msg}")
             
             # Check for common status codes in the error string
             if "404" in error_msg:
@@ -190,50 +262,55 @@ class GeminiService:
             Logger.info(f"Chat session cleared for user: {user_id}")
 
 # Create a singleton instance
-gemini_ai = GeminiService()
+Logger.info(f"__name__ = {__name__}") # src.core.gemini_service
+if __name__ == "src.core.gemini_service":
+    gemini_ai = GeminiService()
 
 
-if __name__ == "__main__":    
+# --- Test ---
+if __name__ == "__main__":
     # Create a singleton instance
     gemini_ai = GeminiService()
     
     async def print_response(response: AsyncGenerator[str, None]):
         got = False
-        #length = 0
+        prev_chunck = ""
         async for chunk in response:
             if not got:
                 Logger.info("Got response:")
                 got = True
-            #print('\b'*length, end="")
-            print("Chunk: ")
-            print(chunk)
-            #length = len(chunk)
-        print("")
+            #print("Chunk: ")
+            print(chunk.replace(prev_chunck, ""), end="")
+            prev_chunck = chunk
+        print()
     
     async def main():
         Logger.info("---Start Test---")
         
-        """
-        print("All available models:")
-        for m in genai.list_models():
-            if 'generateContent' in m.supported_generation_methods:
-                print(m.name)
-        """
+        with open("available_models.txt", "w") as f:
+            print("All available models:", file=f)
+            for m in genai.list_models():
+                if 'generateContent' in m.supported_generation_methods:
+                    print(m.name, file=f)
+                #print(m.__class__.__name__) # Model
         
         Logger.info("--Start Init--")
+        
+        test_user_name = "Test User"
+        
         #response = await gemini_ai.get_response("test_user", "Hi there!")
-        response = gemini_ai.get_streaming_response("test_user", "Hi there!")
+        response = gemini_ai.get_streaming_response(test_user_name, "Hi there!")
         #Logger.info("Got response:")
         await print_response(response)
         Logger.info("--End Init--")
         try:
             while True:
-                message = input("> ")
+                message = input(">> ")
                 if message == "exit":
                     break
                 Logger.info("Got input message, waiting for response...")
                 #response = await gemini_ai.get_response("test_user", message)
-                response = gemini_ai.get_streaming_response("test_user", message)
+                response = gemini_ai.get_streaming_response(test_user_name, message)
                 #Logger.info("Got response:")
                 await print_response(response)
             Logger.info("---Test End---")

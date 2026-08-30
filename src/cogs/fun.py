@@ -11,6 +11,8 @@ import aiohttp
 
 # API
 from src.data.api import *
+# Info
+from src.data.info import MonsterInfo
 # Logger
 from src.utils import Logger
 # Helper
@@ -44,7 +46,7 @@ class Fun(commands.Cog):
                     await message.add_reaction(emoji)
         
         # Badwords
-        badwords = ["juju", "bochi"]
+        badwords = MonsterInfo.bad_words
         deleted = False
         for badword in badwords:
             if badword in message.content.lower():
@@ -135,15 +137,16 @@ class Fun(commands.Cog):
         """asynchronously return (setup, punchline)"""
         url = "https://official-joke-api.appspot.com/random_joke"
         
-        # 建立一個 ClientSession 來發送請求
-        # 在實際開發中，建議將 session 存放在 Bot 實例中重複使用，效率更高
+        # Create a ClientSession to send requests
+        # In actual development, it is recommended to store the session within the Bot instance for reuse, 
+        # as this is more efficient.
         async with aiohttp.ClientSession() as session:
             try:
-                # 使用 async with 發送非同步 GET 請求
+                # Sending an asynchronous GET request using `async with`
                 async with session.get(url) as response:
-                    # 檢查 HTTP 狀態碼
+                    # Check HTTP status code
                     if response.status == 200:
-                        # 使用 await 解析 JSON，這也是非同步操作
+                        # Use `await` to parse JSON; this is also an asynchronous operation.
                         parsed: dict[str, str] = await response.json()
                         
                         Logger.info(f"Successfully asynchronously got joke: {parsed}")
@@ -151,13 +154,13 @@ class Fun(commands.Cog):
                         setup = parsed.get("setup") or "Setup not found"
                         punchline = parsed.get("punchline") or "Punch line not found"
                         
-                        #return f"**{setup}**\n\n||{punchline}||" # 這裡用了 Discord 的雷擊效果遮住笑話梗
+                        #return f"**{setup}**\n\n||{punchline}||" # Discord's lightning strike effect is used here to obscure the punchline of the joke.
                         return (setup, punchline)
                     else:
-                        Logger.warning(f"❌ 無法取得笑話，錯誤代碼: {response.status}")
+                        Logger.warning(f"❌ Unable to retrieve joke, error code: {response.status}")
                         return ("Failed when", "getting joke")
             except Exception as e:
-                Logger.warning(f"網路請求發生錯誤: {e}")
+                Logger.warning(f"An error occurred with the network request: {e}")
                 return ("API connecting", "failed somehow")
     
     # --- Slash Commands ---

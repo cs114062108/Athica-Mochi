@@ -1,44 +1,44 @@
-[2025/02/04] StoreDataSheets(Cog): local test succeeded
+[2026/02/04] StoreDataSheets(Cog): local test succeeded
              lalalalalala
 
-[2025/02/05] Try to deal with discord.errors.HTTPException: 429 Too Many Requests
+[2026/02/05] Try to deal with discord.errors.HTTPException: 429 Too Many Requests
              === Git Pushed === -- Try handle discord HTTPException 429 Too Many Requests
 
-[2025/02/06] Created: MonsterCog(Cog), MonsterView(AutoDisableView), MonsterModal(Modal)
+[2026/02/06] Created: MonsterCog(Cog), MonsterView(AutoDisableView), MonsterModal(Modal)
              AutoDisableView: now it can edit from a specific message
 
-[2025/02/09] === Git Pushed === -- Monster Game Info
+[2026/02/09] === Git Pushed === -- Monster Game Info
              AutoDisableView: added disable_all(self)
              === Git Pushed === -- Fix cog loading, updated README.md
 
-[2025/02/10] Created: SpreadManager()
+[2026/02/10] Created: SpreadManager()
              === Git Pushed === -- Created SpreadManager
 
-[2025/02/11] monster: set target channel, save in spreadsheet
+[2026/02/11] monster: set target channel, save in spreadsheet
              roles: on_reaction_add/remove message delete_after=2
              monster: added guild message count
              monster_ui: guessing hint
              === Git Pushed === -- Monster target channel, guessing hint
 
-[2025/02/12] monster: Wild monster background task
+[2026/02/12] monster: Wild monster background task
              Created: MonsterManager, contains spread_manager
              MonsterManager: brief save user monster to spreads
              definition Monster: # -- For this discord bot monster guessing game --
              === Git Pushed === -- Brief wild monster task per 5 min
 
-[2025/02/13] monster: Brief showing monster command
+[2026/02/13] monster: Brief showing monster command
              === Git Pushed === -- Brief monster saving, show monster by emoji in embed test
 
-[2025/02/13] === Git Pushed === -- Brief monster showing completion, reaction made will count too
+[2026/02/13] === Git Pushed === -- Brief monster showing completion, reaction made will count too
              lalalalalala
 
-[2025/02/23] === Git Pushed === -- !eval detect RuntimeWarning, brief /help app command
+[2026/02/23] === Git Pushed === -- !eval detect RuntimeWarning, brief /help app command
              lalalalalala
              
-[2025/02/24] fun.py: Fun() Use aiohttp asynchronously get joke
+[2026/02/24] fun.py: Fun() Use aiohttp asynchronously get joke
              voice.py: VoiceCog() join, move, leave voice_channel
 
-[2025/02/25] spread_manager: Use asycio loop run_in_executer() to deal with synchronous gspread functions
+[2026/02/25] spread_manager: Use asycio loop run_in_executer() to deal with synchronous gspread functions
              spreads.py: implied
              monster.py: implied
              monster_manager: save read monster info implied
@@ -48,52 +48,55 @@
              monster.py: implied
              === Git Pushed === -- Replace synchronous functions with asynchronous ones or deal with it asynchronously
 
-[2025/03/01] logger.py: added RateLimitFilter(logging.Filter)
+[2026/03/01] logger.py: added RateLimitFilter(logging.Filter)
              === Git Pushed === -- 429 logging filter test
 
-[2025/03/02] BotEngine, mainnot: Try only sync app commands to guilds only by command
+[2026/03/02] BotEngine, mainnot: Try only sync app commands to guilds only by command
              helper.py: added send_error_ctx(ctx, msg_str)
              === Git Pushed === -- Try wait discord recommended time, more error handling
              === Git Pushed === -- Try wait discord recommended time attempt 2
              === Git Pushed === -- Try wait discord recommended time attempt 3
 
-[2025/03/10] BotEngine, api: Try global sync app commands to guilds only by command
+[2026/03/10] BotEngine, api: Try global sync app commands to guilds only by command
              BotEngine, mainbot: clear app commands from guilds
              === Git Pushed === -- Try global app commands
              === Git Pushed === -- Fix: app commands remove @guilds(guilds=*[])
              === Git Pushed === -- Fix: /help
 
-[2025/03/13] help: get app commands id
+[2026/03/13] help: get app commands id
              helper: maybe_guilds decorator
              === Git Pushed === -- Fix: /help get app commands id, maybe_guilds decorator
 
-[2025/04/22] help: now use resource_manager to get app commands
+[2026/04/22] help: now use resource_manager to get app commands
              resource_manager: added async fetch_app_commands(), async get_app_commands()
              BotEngine: Call resource_manager to fetch_app_commands after syncing app commands
-[2025/04/22] monster cog: added app command monster_guilds_message_count_map
+[2026/04/22] monster cog: added app command monster_guilds_message_count_map
              monster cog: if message may be prefix command, don't count
              === Git Pushed === -- /help command list app commands sync
 
-[2025/05/24] greetings: move on_guild_join() to here
+[2026/05/24] greetings: move on_guild_join() to here
              trying to do code generate confirm
              
-[2025/05/25] === Git Pushed === -- guild join code generate confirm
+[2026/05/25] === Git Pushed === -- guild join code generate confirm
              By gemini: bot_in_guild() decorator, check if bot is a member at guild
              cogs implied
              helper, Help, BotEngine, resource_manager: Now I want to test global commands even not on cloud
              Help(Cog): /help command category autocomplete filter
 
-[2025/05/26] === Git Pushed === -- guild join code generate confirm
+[2026/05/26] === Git Pushed === -- guild join code generate confirm
              By gemini: bot_in_guild() decorator, check if bot is a member at guild
              === Git Pushed === -- app command check if bot is a member at guild, release context menus
 
-[2025/05/28] AutoDisableView: deal with original message not found error
+[2026/05/28] AutoDisableView: deal with original message not found error
              UIcog(), UrlButtonView(): supports custom url, note that url button does not trigger an interaction
              === Git Pushed === -- help command fully english, fix auto disable not found error, url button support custom url and won't timeout
 
-[2025/05/29] GeminiService(): get_response() and get_streaming_response() now reads in user instead of user_id
+[2026/05/29] GeminiService(): get_response() and get_streaming_response() now reads in user instead of user_id
              AICog(): implied
              Now gemini AI knows user's name
              === Git Pushed === -- Gemini knows user name
+
+[2026/08/30] lalalalalala
+             lalalalalala
 
              abcdefghijklmnopqrstuvwxyz

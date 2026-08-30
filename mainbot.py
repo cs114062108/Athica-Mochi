@@ -25,14 +25,14 @@ from src.utils import helper
 from src.core.bot_engine import BotEngine
 
 # Set the intents of the bot (Intents)
-# 務必在 Discord Developer Portal 開啟這些權限
+# Make sure to enable these permissions in the Discord Developer Portal.
 intents = discord.Intents.default()
-intents.message_content = True  # read message context
-intents.members = True          # 處理成員相關事件
-intents.dm_messages = True      # 處理私訊事件
+intents.message_content = True  # Read message context
+intents.members = True          # Handle member-related events
+intents.dm_messages = True      # Handle private direct messages
 intents.guilds = True
 
-# 建立實例並啟動
+# Instantiate the bot engine
 bot = BotEngine(intents=intents, guilds=GUILDS, guild=GUILD)
 
 # --- Prefix commands ---
@@ -79,7 +79,7 @@ async def cmd(ctx: commands.Context):
     await ctx.send_help()
 
 @bot.command()
-#@has_permissions(administrator=True) # check admin
+@is_owner()
 async def unload(ctx: commands.Context, extension: str):
     """Unload cog file (Developer only)"""
     # Check Developer
@@ -105,7 +105,7 @@ async def unload_error(ctx: commands.Context, error: commands.CommandError):
         await send_error_ctx(ctx, "WTF unload error!!!")
 
 @bot.command()
-#@has_permissions(administrator=True) # check admin
+@is_owner()
 async def load(ctx: commands.Context, extension: str):
     """load cog file (Developer only)"""
     # Check Developer
