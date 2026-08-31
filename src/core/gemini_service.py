@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import google.generativeai as genai
 from google.generativeai import ChatSession, GenerativeModel
+
 import discord
+from discord.ext import commands
+from discord import app_commands
 from discord import User, Member
 
 import asyncio
@@ -13,17 +16,29 @@ from src.data.api import *
 from src.utils import Logger
 from src.core.services import spread_manager
 
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from src.core.bot_engine import BotEngine
+
+# Tools
+from src.core.gemini_tools import GeminiToolbox
+
 class GeminiService:
     """
     A service class to handle interactions with Google Gemini AI API.
     Supports chat history per user and exponential backoff for error handling.
     """
+    # Model
     model: GenerativeModel
+    model_names: list[str]
+    model_name: str
+    # Chat session
     chat_sessions: dict[str, ChatSession]
     api_key: str | None
     # Gemini tools
     tools: list[Callable | Coroutine]
-    tools_dict: dict[str, Callable | Coroutine]
+    # Bot: to report issue to owner
+    bot: BotEngine | None
     
     def __init__(self):
         # Initialize the API configuration
@@ -32,14 +47,24 @@ class GeminiService:
         else:
             Logger.info("Not on cloud, use local key")
             self.api_key = GEMINI_API_LOCAL_KEY
+            #self.api_key = GEMINI_API_LOCAL_KEY_2
         
         if not self.api_key:
             Logger.warning("Gemini API Key is missing. AI features will be disabled.")
             return
 
+        # Bot: to report issue to owner
+        self.bot = None
+
+        # Model
+        self.model_names = [
+            "gemini-3.7-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash"
+        ]
+        
         # Tools
-        self.tools = []
-        self.tools_dict = {}
+        self.tools = GeminiToolbox.tools
         self.get_tools()
 
         instruction: str = f"""
@@ -52,7 +77,10 @@ class GeminiService:
             
             # Use 'gemini-2.5-flash-preview-09-2025' for fast and cost-effective responses
             #model_tp = 'gemini-2.5-flash-preview-09-2025'
-            model_name = "gemini-3.7-flash"
+            if IS_CLOUD:
+                self.model_name = self.model_names[0]
+            else:
+                self.model_name = self.model_names[1]
             
             # Setting up generation config for better stability
             generation_config = {
@@ -63,13 +91,13 @@ class GeminiService:
             }
             
             self.model = genai.GenerativeModel(
-                model_name=model_name,
+                model_name=self.model_name,
                 generation_config=generation_config,
                 system_instruction=instruction,
                 tools=self.tools
             )
             
-            Logger.info(f"Gemini model [{model_name}] instance created successfully.")
+            Logger.info(f"Gemini model [{self.model_name}] instance created successfully.")
             
             # Dictionary to store chat sessions: {user_id: chat_session_object}
             self.chat_sessions = {}
@@ -78,12 +106,24 @@ class GeminiService:
             self.model = None
 
     def get_tools(self):
-        from src.core.gemini_tools import __all__
+        self.tools = GeminiToolbox.tools
 
-        self.tools = __all__
-        for tool in self.tools:
-            self.tools_dict[tool.__name__] = tool
+    def pass_bot(self, bot: BotEngine):
+        """Pass the bot to gemini service"""
+        self.bot = bot
+        if self.bot is not None:
+            Logger.info(f"Bot {self.bot.__class__.__name__} passed to gemini_service")
+            GeminiToolbox.pass_bot(bot)
+        else:
+            Logger.warning("Error passing bot to gemini service")
+    
+    async def report_to_owner(self, issue_text: str):
+        if self.bot:
+            await self.bot.send_to_owner(issue_text)
 
+    async def process_func_tool(self, name: str, args: dict[str, object]):
+        return await GeminiToolbox.process_func_tool(name, args)
+    
     def get_chat_session(self, user: User | Member) -> ChatSession:
         if hasattr(user, "id"):
             # Initialize or retrieve the chat session for this specific user
@@ -114,71 +154,58 @@ class GeminiService:
         chat = self.get_chat_session(user)
         chat.enable_automatic_function_calling = True
         
-        # Retry logic: Exponential Backoff (1s, 2s, 4s...)
-        max_retries = 5
-        for attempt in range(max_retries):
-            try:
-                # Use the default event loop to run the blocking SDK call in a separate thread
-                loop = asyncio.get_event_loop()
-                
-                # Using functools.partial to ensure arguments are passed correctly to the executor
-                send_func = functools.partial(chat.send_message, prompt)
-                
-                # Executing the synchronous SDK call without blocking the Discord heart-beat
-                response = await loop.run_in_executor(None, send_func)
+        try:
+            # Use the default event loop to run the blocking SDK call in a separate thread
+            loop = asyncio.get_event_loop()
+            
+            # Using functools.partial to ensure arguments are passed correctly to the executor
+            send_func = functools.partial(chat.send_message, prompt)
+            
+            # Executing the synchronous SDK call without blocking the Discord heart-beat
+            response = await loop.run_in_executor(None, send_func)
 
-                fn_call = response.candidates[0].content.parts[0].function_call
-                if fn_call:
-                    Logger.info(f"Gemini required function: {fn_call.name}")
-                    Logger.info(f"Gemini passed arguments: {fn_call.args}")
-                
-                if response and response.text:
-                    return response.text
-                else:
-                    return "❌ AI returned an empty response."
-                
-            except Exception as e:
-                # Handle specific error cases (like safety filters or API limits)
-                error_msg = str(e)
-                if "429" in error_msg:
-                    error_msg = "\n" + error_msg
-                wait_time = 2 ** attempt
-                retry_delay = 20
-                rate_limited = False
-
-                Logger.warning(f"Gemini API Error: {e.__class__.__name__}")
-                Logger.warning(f"Gemini API Error (Attempt {attempt+1}/{max_retries}): {error_msg}")
-                
-                # Check for common status codes in the error string
-                if "404" in error_msg:
-                    return f"❌ Model not found (404). Please verify the model name '{self.model.model_name}'."
-                if "429" in error_msg:
-                    Logger.warning(f"Rate limit hit. Retrying in {wait_time}s...")
-                    rate_limited = True
-                if "403" in error_msg:
-                    return "❌ Permission denied (403). Your API Key might not have access to this model."
-
-                if attempt == max_retries - 1:
-                    Logger.warning(f"Gemini API failed after {max_retries} attempts. Final Error: {e}")
-                    return "❌ The AI is currently overwhelmed or unavailable. Please try again later."
-                
-                await asyncio.sleep(wait_time)
-                if rate_limited:
-                    await asyncio.sleep(retry_delay)
-
-        return "❌ Unexpected error occurred in Gemini Service."
-
-    async def process_func_tool(self, name: str, args: list | tuple):
-        func = self.tools_dict.get(name)
-        if func:
-            if isinstance(func, Coroutine):
-                Logger.info(f"Processing CORO tool '{name}'")
-                return await func(*args)
+            fn_call = response.candidates[0].content.parts[0].function_call
+            if fn_call:
+                Logger.info(f"Gemini required function: {fn_call.name}")
+                Logger.info(f"Gemini passed arguments: {fn_call.args}")
+            
+            if response and response.text:
+                Logger.info(f"The AI has completed its response for {user.name}")
+                return response.text
             else:
-                Logger.info(f"Processing tool '{name}'")
-                return func(*args)
-        Logger.warning(f"Tool named '{name}' not found")
-        return None
+                return "❌ AI returned an empty response."
+            
+        except Exception as e:
+            # Handle specific error cases (like safety filters or API limits)
+            rate_limited = False
+            error_msg = str(e)
+            if "429" in error_msg:
+                error_msg = "\n" + error_msg
+
+            Logger.warning(f"Gemini API Error: {e.__class__.__name__}")
+            Logger.warning(f"Gemini API Error: {error_msg}")
+            
+            # Handle 429
+            if "429" in error_msg:
+                log_text = f"🪫 Rate limit hit (429) for model '{self.model_name}'. Please try later"
+                Logger.warning(log_text)
+                return log_text
+
+            issue_text = f"User {user.name} Gemini API error with user {user.name}. Final Error:\n{e}"
+            Logger.warning(issue_text)
+            await self.report_to_owner(issue_text)
+            
+            # Check for common status codes in the error string
+            if "404" in error_msg:
+                issue_text = f"❌ Model not found (404). Please verify the model name '{self.model.model_name}'."
+                Logger.warning(issue_text)
+                await self.report_to_owner(issue_text)
+            if "403" in error_msg:
+                issue_text = "❌ Permission denied (403). Your API Key might not have access to this model."
+                Logger.warning(issue_text)
+                await self.report_to_owner(issue_text)
+            
+            return "⚠️ Some error occured when calling the AI. Please report to the owner, MEOW~"
 
     async def get_streaming_response(self, user: User | Member, prompt: str,
                                      attachment: Optional[discord.Attachment] = None) -> AsyncGenerator[str, None]:
@@ -228,10 +255,14 @@ class GeminiService:
             full_text = ""
             for chunk in response:
                 fn_call = chunk.candidates[0].content.parts[0].function_call
+                name = fn_call.name
+                args = fn_call.args
+                args_dict = dict(args)
                 if fn_call:
-                    Logger.info(f"Gemini required function: {fn_call.name}")
-                    Logger.info(f"Gemini passed arguments: {fn_call.args}")
-                    await self.process_func_tool(fn_call.name, fn_call.args)
+                    Logger.info(f"Gemini required function: {name}")
+                    Logger.info(f"Gemini passed arguments: {args}")
+                    Logger.info(f"Gemini passed arguments: {args_dict}")
+                    await self.process_func_tool(name, args_dict)
                 elif chunk.text:
                     full_text += chunk.text
                     yield full_text # Yield the current accumulated text
@@ -243,17 +274,26 @@ class GeminiService:
                 user_id = str(user.id)
             else:
                 user_id = str(user)
-            Logger.warning(f"Streaming Error for user {user_id}: {"\n" if "429" in error_msg else ""}{error_msg}")
+            Logger.warning(f"Streaming Error for user {user.name}: {"\n" if "429" in error_msg else ""}{error_msg}")
             
             # Check for common status codes in the error string
             if "404" in error_msg:
-                yield f"❌ Model not found (404). Please verify the model name '{self.model.model_name}'."
+                log_msg = f"❌ Model not found (404). Please verify the model name '{self.model.model_name}'."
+                Logger.warning(log_msg)
+                yield log_msg
             elif "429" in error_msg:
-                yield f"Rate limit hit (429). Please wait and retry..."
+                log_msg = f"🪫 Rate limit hit (429). Please wait and retry..."
+                Logger.warning(log_msg)
+                yield log_msg
             elif "403" in error_msg:
-                yield "❌ Permission denied (403). Your API Key might not have access to this model."
+                log_msg = "❌ Permission denied (403). Your API Key might not have access to this model."
+                Logger.warning(log_msg)
+                yield log_msg
             else:
-                yield f"❌ Error: {str(e)}"
+                log_msg = f"❌ User {user.name} encountered an error when getting streaming response from Gemini AI: {str(e)}"
+                Logger.warning(log_msg)
+                await self.report_to_owner(log_msg)
+                yield f"❌ Error when getting streaming response from Gemini AI."
     
     def clear_session(self, user_id: str):
         """Reset the conversation history for a specific user."""

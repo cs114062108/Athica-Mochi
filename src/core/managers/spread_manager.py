@@ -21,6 +21,8 @@ class SpreadManager():
     scope: list[str]
     creds: Credentials | None
     client: gspread.Client | None
+    # Spreads cache
+    spreads: dict[str, Spreadsheet]
     
     def __init__(self):
         self.scope = [
@@ -29,6 +31,9 @@ class SpreadManager():
         ]
         self.creds = None
         self.client = None
+
+        # Spreads cache
+        self.spreads = {}
         
         # Initialize connection
         try:
@@ -47,16 +52,27 @@ class SpreadManager():
             Logger.info("✅ Google Sheets API connected!")
         except Exception as e:
             Logger.warning(f"❌ Google Sheets API connect error: {e}")
+
+    @staticmethod
+    async def run_blocking(func, *args):
+        """Auxiliary tool: Add synchronized functions to a thread pool for execution."""
+        loop = asyncio.get_running_loop()
+        # Use partial fixed parameters to assign the task to a pre-defined Executor for execution.
+        return await loop.run_in_executor(None, functools.partial(func, *args))
     
     def get_spreadsheet(self, spreadsheet_name: str) -> Spreadsheet:
         """Get spreadsheet by name (sync)"""
         if not self.client:
             return None
+
+        if spreadsheet_name in self.spreads:
+            return self.spreads[spreadsheet_name]
         
         try:
             Logger.info(f"Getting spread '{spreadsheet_name}'")
             spread = self.client.open(spreadsheet_name)
             Logger.info(f"Got spread '{spreadsheet_name}'")
+            self.spreads[spreadsheet_name] = spread
             return spread
         except gspread.exceptions.SpreadsheetNotFound:
             Logger.warning(f"❌ Cannot find spreadsheet:'{spreadsheet_name}'. Please check that the name is correct and that permissions have been shared with the Service Account.")
@@ -70,12 +86,6 @@ class SpreadManager():
         new_sheet.append_row(headers)
         Logger.info(f"✅ Created new worksheet '{worksheet_name}' and added headers")
         return new_sheet
-    
-    async def run_blocking(self, func, *args):
-        """Auxiliary tool: Add synchronized functions to a thread pool for execution."""
-        loop = asyncio.get_running_loop()
-        # Use partial fixed parameters to assign the task to a pre-defined Executor for execution.
-        return await loop.run_in_executor(None, functools.partial(func, *args))
     
     # -- Get worksheet API --
     def sync_get_worksheet(self, spreadsheet_name: str, worksheet_name: str) -> Worksheet | None:

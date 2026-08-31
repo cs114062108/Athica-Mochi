@@ -27,6 +27,15 @@ class Eval(commands.Cog):
         self.bot = bot
     
     # --- Prefix commands ---
+    @commands.command(name="eval")
+    async def _eval(self, ctx: commands.Context, *, expr: str):
+        """Evaluates an expression"""
+        try:
+            result = eval(expr)
+            await ctx.send(result)
+        except Exception as err:
+            await ctx.send(f"{err.__class__.__name__}: {err}")
+    
     @commands.is_owner()
     @commands.command(name="exec")
     async def _exec(self, ctx: commands.Context, *, body: str):

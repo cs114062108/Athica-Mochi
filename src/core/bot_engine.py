@@ -7,6 +7,7 @@ from typing import override
 For resource_manager to get bot's emojis, stickers, sounds
 """
 from src.core.services import resource_manager
+from src.core.gemini_service import gemini_ai
 
 # API
 from src.data.api import *
@@ -32,8 +33,10 @@ class BotEngine(commands.Bot):
     def __init__(self, intents: discord.Intents, guilds: list[discord.Object] | None, guild: discord.Object | None = None):
         super().__init__(command_prefix='!', intents=intents)
         
+        # --- Pass bot ---
         # For resource_manager to get bot's emojis, stickers, sounds
         resource_manager.pass_bot(self)
+        gemini_ai.pass_bot(self)
         
         # My guilds
         self.guild = guild
@@ -186,9 +189,9 @@ class BotEngine(commands.Bot):
             await self.change_presence(status=discord.Status.online, activity=game)
 
     async def send_to_owner(self, msg_text: str) -> discord.Message | None:
-        message: discord.Message | None = None
+        message = None
         if self.owner:
-            message = self.owner.send(msg_text)
+            message = await self.owner.send(msg_text)
             Logger.info("Succeeded sent message to owner")
         else:
             Logger.warning("Failed, owner not found")
@@ -200,7 +203,11 @@ class BotEngine(commands.Bot):
 
         if not self.owner:
             if is_bot_owner:
-                self.owner = self.user
+                self.owner = user
+            if self.owner:
+                Logger.info("Found owner!")
+                Logger.info("Send to owner!")
+                await self.owner.send(f"Greeting, my owner {self.owner.display_name}!")
 
         return is_bot_owner
       
@@ -216,6 +223,10 @@ class BotEngine(commands.Bot):
         # Exclude cases where the other party is also a bot
         if message.author.bot:
             return
+        
+        # Check if is owner
+        if not self.owner:
+            await self.is_owner(message.author)
         
         # 1. Determine if it is a direct message (DM)
         if message.guild is None:

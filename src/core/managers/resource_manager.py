@@ -18,10 +18,20 @@ class ResourceManager:
     Make sure you are not loading the resource twice
     If the resource is already loaded, you can use the loaded image instead of loading it again.
     """
+    _images: dict[str, dc.File]
+    _sounds: dict[str, dc.FFmpegPCMAudio]
+    _emojis: dict[str, dc.Emoji]
+    # -- Bot emojis, stickers, sounds, etc --
+    bot: Bot | None
+    bot_emojis: list[dc.Emoji]
+    bot_emojis_got: bool = False
+    # -- App commands --
+    _synced_commands: list[AppCommand]
+    
     def __init__(self) -> None:
-        self._images: dict[str, dc.File] = {}
-        self._sounds: dict[str, dc.FFmpegPCMAudio] = {}
-        self._emojis: dict[str, dc.Emoji] = {}
+        self._images = {}
+        self._sounds = {}
+        self._emojis = {}
         # -- Bot emojis, stickers, sounds, etc --
         self.bot: Bot | None = None
         self.bot_emojis: list[dc.Emoji] = []

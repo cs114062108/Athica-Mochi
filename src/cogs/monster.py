@@ -234,7 +234,6 @@ class MonsterCog(commands.Cog):
             await interaction.followup.send(f"Error sending image or summoning monster")  
     
     @app_commands.command(name="read_monsters_info", description="Read all your monsters info [monster]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def read_monsters_info(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
@@ -287,7 +286,6 @@ class MonsterCog(commands.Cog):
         await interaction.followup.send(embed=embed)
     
     @app_commands.command(name="monsters_completion", description="Check out your monsters completion [monster]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def monsters_completion(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
@@ -335,7 +333,6 @@ class MonsterCog(commands.Cog):
         await interaction.followup.send(embed=embed)
     
     @app_commands.command(name="get_bot_emoji", description="Get all of bot's emojis [monster]")
-    #@app_commands.guilds(*GUILDS)
     @helper.maybe_guilds
     async def get_bot_emoji(self, interaction: Interaction):
         await interaction.response.send_message("Here are the bot's emos, if it has any")
@@ -365,10 +362,9 @@ class MonsterCog(commands.Cog):
         for guild_id, channel_id in self.target_channel_id_map.items():
             # Check guild message count
             guild_message_count = self.guilds_message_count.get(guild_id, 0)
-            if guild_message_count >= 5 or (not(IS_CLOUD) and guild_message_count > 0):
+            if guild_message_count >= 10 or (not(IS_CLOUD) and guild_message_count > 0):
                 Logger.info("Try spawning a wild monster every 5 minutes!")
                 Logger.info(f"Guild {guild_id} message count {guild_message_count} met expectations, try to spawn wild monster")
-                self.guilds_message_count[guild_id] = 0
                 Logger.info("Message count cleared")
                 output = json.dumps(self.guilds_message_count, indent=2)
                 print(output)
@@ -380,7 +376,10 @@ class MonsterCog(commands.Cog):
                     await self.summon_monster(channel)
                 else:
                     Logger.info(f"Channel {channel_id} not found, maybe it doesn't exist anymore")
-                    return
+            
+            # Reset message count no matter what
+            self.guilds_message_count[guild_id] = 0
+            return
     
     @wild_monster_task.before_loop
     async def before_my_task(self):

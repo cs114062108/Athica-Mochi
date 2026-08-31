@@ -17,7 +17,7 @@ import random
 import asyncio
 
 class CodeEnterCog(commands.Cog):
-    bot: commands.bot
+    bot: commands.Bot
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot

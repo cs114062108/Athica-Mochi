@@ -43,8 +43,9 @@ class AICog(commands.Cog):
     async def call_chat(self, message: discord.Message):
         user = message.author
         prompt = message.content
-        response_text = await gemini_ai.get_response(user, prompt)
-        await message.reply(response_text)
+        async with message.channel.typing():
+            response_text = await gemini_ai.get_response(user, prompt)
+            await message.reply(response_text)
 
     # --- App commands --
     @app_commands.command(name="chat", description="Chat with Gemini AI")
@@ -119,6 +120,9 @@ class AICog(commands.Cog):
                     last_update = time.time()
 
             # Final update once streaming is finished
+            if full_text == "":
+                full_text = "(Empty)"
+            
             final_embed = discord.Embed(
                 title="✨ Gemini AI has completed its response.",
                 description=full_text,
