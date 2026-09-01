@@ -13,7 +13,7 @@ from src.utils import loader
 from src.utils import Logger
 
 # Monster
-from src.data.info import MonsterInfo
+from src.data.info import BotInfo
 from src.utils import Monster
 
 # Google Spreadsheat
@@ -31,7 +31,7 @@ class MonsterManager():
         self.spreadsheet_name = MONSTER_SPREADSHEET_NAME
     
     def get_monster_by_index(self, index: int, wild: bool) -> Monster:
-        monster = MonsterInfo.find_monster(index)
+        monster = BotInfo.find_monster(index)
         monster["evolve_level"] = monster.get("evolve_level", -1)
         monster["evolve_index"] = monster.get("evolve_index", -1)
         monster["wild"] = 1 if wild else 0

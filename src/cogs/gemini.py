@@ -3,11 +3,14 @@ from discord.ext import commands
 from discord import app_commands
 from typing import Optional
 
+import json
+
 # Time counting
 import time
 
 # Gemini
-from src.core.gemini_service import gemini_ai
+from src.core.gemini_service import GeminiAI
+from src.core.gemini_tools import GeminiToolbox
 
 # API
 from src.data.api import *
@@ -35,7 +38,8 @@ class AICog(commands.Cog):
             return
 
         in_dm = not message.guild
-        condition = in_dm
+        not_prefix = not message.content.startswith('!')
+        condition = in_dm and not_prefix
         if condition:
             await self.call_chat(message)
 
@@ -44,20 +48,49 @@ class AICog(commands.Cog):
         user = message.author
         prompt = message.content
         async with message.channel.typing():
-            response_text = await gemini_ai.get_response(user, prompt)
+            response_text = await GeminiAI.get_response(user, prompt)
             await message.reply(response_text)
 
     # --- App commands --
+    @app_commands.command(name="check_groceries", description="Check all the groceries the AI recorded")
+    @helper.maybe_guilds
+    async def check_groceries(self, interaction: discord.Interaction):
+        await interaction.response.defer(ephemeral=(interaction.guild is not None))
+
+        # Check owner
+        if not (await self.bot.is_owner(interaction.user)):
+            await interaction.followup.send("No, you are not my owner!")
+            return
+
+        groceries_dict = GeminiToolbox.items_dict
+        groceries_dict_text = json.dumps(groceries_dict, indent=2)
+        output_text = "All groceries recorded by Gemini AI:\n"
+        output_text += f"```\n{groceries_dict_text}\n```"
+        await interaction.followup.send(output_text)
+
+    @app_commands.command(name="add_groceries", description="Add or remove grocery from the list")
+    @helper.maybe_guilds
+    async def add_groceries(self, interaction: discord.Interaction, item_name: str, amout: int):
+        await interaction.response.defer(ephemeral=(interaction.guild is not None))
+
+        # Check owner
+        if not (await self.bot.is_owner(interaction.user)):
+            await interaction.followup.send("No, you are not my owner!")
+            return
+
+        succeed, final_amout = GeminiToolbox.add_or_use_item(item_name, amout)
+        await interaction.followup.send(f"{'Succeeded' if succeed else 'Failed'}, the final amout of '{item_name}' is {final_amout}")
+
     @app_commands.command(name="chat", description="Chat with Gemini AI")
     @helper.maybe_guilds
-    async def chat(self, interaction: discord.Interaction, message: str):
+    async def chat_slash(self, interaction: discord.Interaction, message: str):
         """Command to chat with the AI"""
         # Acknowledge the interaction first as AI might take time
         await interaction.response.defer()
         
         user_id = str(interaction.user.id)
         user = interaction.user
-        response_text = await gemini_ai.get_response(user, message)
+        response_text = await GeminiAI.get_response(user, message)
         
         # Handle Discord's 2000 character limit
         if len(response_text) > 2000:
@@ -95,7 +128,7 @@ class AICog(commands.Cog):
             inline=False
         )
         
-        embed.set_footer(text="Powered by Gemini 3 Flash")
+        embed.set_footer(text=f"Powered by {GeminiAI.get_user_model_name(user_id)}")
         
         # Initial message send
         await interaction.followup.send(embed=embed)
@@ -109,7 +142,7 @@ class AICog(commands.Cog):
             # Consume chunks from the service generator
             user_id = str(interaction.user.id)
             user = interaction.user
-            async for current_full_text in gemini_ai.get_streaming_response(user, prompt, image):
+            async for current_full_text in GeminiAI.get_streaming_response(user, prompt, image):
                 full_text = current_full_text
                 
                 # Check if it's time to update the UI
@@ -154,7 +187,7 @@ class AICog(commands.Cog):
     @helper.maybe_guilds
     async def reset(self, interaction: discord.Interaction):
         """Command to clear session"""
-        gemini_ai.clear_session(str(interaction.user.id))
+        GeminiAI.clear_session(str(interaction.user.id))
         await interaction.response.send_message("🧹 Your chat history has been cleared!", ephemeral=True)
 
 async def setup(bot: commands.Bot):

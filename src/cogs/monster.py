@@ -21,7 +21,7 @@ from src.core.services import resource_manager
 from src.interface import MonsterView
 
 # Monster
-from src.data.info import MonsterInfo
+from src.data.info import BotInfo
 from src.utils import Monster
 from src.core.services import monster_manager
 
@@ -310,7 +310,7 @@ class MonsterCog(commands.Cog):
         value = "".join(mons_emojis)
         embed.add_field(name="__**Your monsters collection**__", value=value, inline=False)
         # Missing monsters
-        full_mons_ids = [i+1 for i in range(len(MonsterInfo.monsters)-1)]
+        full_mons_ids = [i+1 for i in range(len(BotInfo.monsters)-1)]
         miss_mons_ids = [id for id in full_mons_ids if id not in your_mons_ids]
         mons_emojis = []
         for mons_id in miss_mons_ids:
@@ -322,7 +322,7 @@ class MonsterCog(commands.Cog):
         complete_rate = round(complete_rate, 1)
         embed.description = f"Your monster completion: **{complete_rate}%**"
         # Full completetion
-        #full_mons_ids = [i+1 for i in range(len(MonsterInfo.monsters))]
+        #full_mons_ids = [i+1 for i in range(len(BotInfo.monsters))]
         mons_emojis = []
         for mons_id in full_mons_ids:
             mons_emoji = await self.get_mons_emoji_by_index(mons_id)
@@ -402,7 +402,7 @@ class MonsterCog(commands.Cog):
             
             index_str = image_choice.replace("sprite", "").replace(".png", "")
             index = int(index_str)
-            #monster = MonsterInfo.find_monster(index)
+            #monster = BotInfo.find_monster(index)
             wild = not summoned
             monster = monster_manager.get_monster_by_index(index, wild=wild)
             monster_name = monster["name"]

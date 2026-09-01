@@ -65,4 +65,4 @@ class Info:
         return game_info
 
 
-MonsterInfo = Info.load()
+BotInfo = Info.load()

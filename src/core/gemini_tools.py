@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Callable, Coroutine, TYPE_CHECKING
+from typing import Callable, Coroutine, TYPE_CHECKING, Any
 import asyncio
 from collections import defaultdict
 
@@ -11,15 +11,17 @@ from src.core.services import spread_manager
 if TYPE_CHECKING:
     from src.core.bot_engine import BotEngine
 
+ToolType = Callable[[Any], str] | Coroutine[Any, Any, str]
+
 class Toolbox:
-    tools: list[Callable | Coroutine]
-    tools_dict: dict[str, Callable | Coroutine]
+    tools: list[ToolType]
+    tools_dict: dict[str, ToolType]
     bot: BotEngine
 
     # Test
     items_dict: defaultdict[str, int]
     
-    def __init__(self, tools: list[Callable | Coroutine]):
+    def __init__(self, tools: list[ToolType]):
         self.tools = tools
         self.tools_dict = {}
         for tool in self.tools:
@@ -37,7 +39,7 @@ class Toolbox:
 
         self.items_dict[item_name] += amount
         total_amount = self.items_dict[item_name]
-        return (succeed, amount)
+        return (succeed, total_amount)
     
     def pass_bot(self, bot: BotEngine):
         """Pass the bot to Gemini Toolbox"""
@@ -51,7 +53,7 @@ class Toolbox:
         if self.bot:
             await self.bot.send_to_owner(issue_text)
 
-    async def process_func_tool(self, name: str, args: dict[str, object]):
+    async def process_func_tool(self, name: str, args: dict[str, object]) -> str:
         func = self.tools_dict.get(name)
         if func:
             if isinstance(func, Coroutine):
@@ -61,7 +63,7 @@ class Toolbox:
                 Logger.info(f"Processing tool '{name}'")
                 return func(**args)
         Logger.warning(f"Tool named '{name}' not found")
-        return None
+        return f"Sorry, tool '{name}' not available or not found"
 
 
 def store_to_spreadsheets(name: str, content: str) -> str:
@@ -74,7 +76,7 @@ def store_to_spreadsheets(name: str, content: str) -> str:
     
     Returns:
         out (str):
-        The function will tell you the result. Make sure to report to the user if something went wrong.
+        The function will tell you the result. Make sure to tell the user the final amount of the item, and report the problem if something went wrong
     """
     Logger.info("[Gemini call tool] Tool called by gemini!")
     # Get worksheet

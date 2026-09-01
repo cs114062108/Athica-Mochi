@@ -15,7 +15,7 @@ from src.utils import Logger
 from src.interface import AutoDisableView
 
 # Monster
-from src.data.info import MonsterInfo
+from src.data.info import BotInfo
 from src.utils import Monster
 from src.core.services import monster_manager
 

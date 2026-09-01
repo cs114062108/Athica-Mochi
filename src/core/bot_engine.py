@@ -7,7 +7,7 @@ from typing import override
 For resource_manager to get bot's emojis, stickers, sounds
 """
 from src.core.services import resource_manager
-from src.core.gemini_service import gemini_ai
+from src.core.gemini_service import GeminiAI
 
 # API
 from src.data.api import *
@@ -16,7 +16,7 @@ from src.utils import Logger
 # Helper
 from src.utils.helper import send_error_ctx
 # Info
-from src.data.info import MonsterInfo
+from src.data.info import BotInfo
 
 class BotEngine(commands.Bot):
     # My guilds
@@ -36,7 +36,7 @@ class BotEngine(commands.Bot):
         # --- Pass bot ---
         # For resource_manager to get bot's emojis, stickers, sounds
         resource_manager.pass_bot(self)
-        gemini_ai.pass_bot(self)
+        GeminiAI.pass_bot(self)
         
         # My guilds
         self.guild = guild

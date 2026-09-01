@@ -19,6 +19,8 @@ import warnings
 from src.data.api import *
 # Logger
 from src.utils import Logger
+# Helper
+from src.utils import helper
 
 class Eval(commands.Cog):
     bot: commands.Bot
@@ -26,10 +28,26 @@ class Eval(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
     
+    # --- App commands ---
+    @app_commands.command(name="eval", description="Evaluates an expression")
+    @helper.maybe_guilds
+    async def eval_slash(self, interaction: discord.Interaction, expr: str):
+        await interaction.response.defer()
+        
+        try:
+            result = eval(expr)
+            await interaction.followup.send(f"`{expr}` = `{result}`")
+        except Exception as err:
+            await interaction.followup.send(f"{err.__class__.__name__}: {err}")
+    
     # --- Prefix commands ---
     @commands.command(name="eval")
     async def _eval(self, ctx: commands.Context, *, expr: str):
-        """Evaluates an expression"""
+        """Evaluates an expression
+        
+        Args:
+            expr (str): The expression you want to evaluate
+        """
         try:
             result = eval(expr)
             await ctx.send(result)

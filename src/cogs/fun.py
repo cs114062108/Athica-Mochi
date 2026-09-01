@@ -12,7 +12,7 @@ import aiohttp
 # API
 from src.data.api import *
 # Info
-from src.data.info import MonsterInfo
+from src.data.info import BotInfo
 # Logger
 from src.utils import Logger
 # Helper
@@ -46,7 +46,7 @@ class Fun(commands.Cog):
                     await message.add_reaction(emoji)
         
         # Badwords
-        badwords = MonsterInfo.bad_words
+        badwords = BotInfo.bad_words
         deleted = False
         for badword in badwords:
             if badword in message.content.lower():

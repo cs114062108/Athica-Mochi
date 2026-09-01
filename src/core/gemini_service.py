@@ -21,22 +21,32 @@ if TYPE_CHECKING:
     from src.core.bot_engine import BotEngine
 
 # Tools
-from src.core.gemini_tools import GeminiToolbox
+from src.core.gemini_tools import GeminiToolbox, ToolType
 
 class GeminiService:
     """
     A service class to handle interactions with Google Gemini AI API.
-    Supports chat history per user and exponential backoff for error handling.
+    Supports dynamic model switching mid-conversation while preserving user chat history.
     """
-    # Model
-    model: GenerativeModel
+    # Models
+    models: dict[str, GenerativeModel] # {model_name: model_instance}
     model_names: list[str]
     model_name: str
-    # Chat session
-    chat_sessions: dict[str, ChatSession]
+    model_index: int
     api_key: str | None
+
+    # Instruction
+    generation_config: dict[str, int | float]
+    instruction: str
+    
+    # Chat session
+    chat_sessions: dict[str, ChatSession] # {user_id: chat_session_object}
+    user_model_names: dict[str, str] # {user_id: model_name}
+    user_prev_model_names: dict[str, str]
+
     # Gemini tools
-    tools: list[Callable | Coroutine]
+    tools: list[ToolType]
+
     # Bot: to report issue to owner
     bot: BotEngine | None
     
@@ -56,54 +66,70 @@ class GeminiService:
         # Bot: to report issue to owner
         self.bot = None
 
-        # Model
+        # Candidate models available for switching
         self.model_names = [
             "gemini-3.7-flash",
             "gemini-3.6-flash",
             "gemini-3.5-flash"
         ]
         
-        # Tools
+        # Tools & Instructions
         self.tools = GeminiToolbox.tools
         self.get_tools()
 
-        instruction: str = f"""
-        You are a helpful discord assistent and also a family assistent. You won't make reponses that are too long. 
-        When detected Mandirin, please use Traditional Chinese to respond
-        """ 
+        self.instruction = (
+            "You are a helpful discord assistent and also a family assistent."
+            "You won't make reponses that are too long."
+            "When detected Mandirin, please use Traditional Chinese to respond"
+        )
         
+        # Setting up generation config for better stability
+        self.generation_config = {
+            "temperature": 0.9,
+            "top_p": 1,
+            "top_k": 1,
+            "max_output_tokens": 2048,
+        }
+        
+        # Dictionaries to store chat sessions and user model names
+        self.chat_sessions = {}
+        self.user_model_names = {}
+        self.user_prev_model_names = {}
+
+        self.models = {}
         try:
             genai.configure(api_key=self.api_key)
             
-            # Use 'gemini-2.5-flash-preview-09-2025' for fast and cost-effective responses
-            #model_tp = 'gemini-2.5-flash-preview-09-2025'
-            if IS_CLOUD:
-                self.model_name = self.model_names[0]
-            else:
-                self.model_name = self.model_names[1]
+            self.model_index = 0
+            self.model_name = self.model_names[self.model_index]
             
-            # Setting up generation config for better stability
-            generation_config = {
-                "temperature": 0.9,
-                "top_p": 1,
-                "top_k": 1,
-                "max_output_tokens": 2048,
-            }
-            
-            self.model = genai.GenerativeModel(
-                model_name=self.model_name,
-                generation_config=generation_config,
-                system_instruction=instruction,
-                tools=self.tools
-            )
-            
-            Logger.info(f"Gemini model [{self.model_name}] instance created successfully.")
-            
-            # Dictionary to store chat sessions: {user_id: chat_session_object}
-            self.chat_sessions = {}
+            for model_name in self.model_names:
+                self.models[model_name] = self._create_model_instance(model_name)
         except Exception as e:
             Logger.error(f"Failed to initialize Gemini SDK: {e}")
-            self.model = None
+
+    def _create_model_instance(self, model_name: str) -> GenerativeModel | None:
+        """Helper method to construct a GenerativeModel with shared configurations."""
+        try:
+            model_inst = genai.GenerativeModel(
+                model_name=model_name,
+                generation_config=self.generation_config,
+                system_instruction=self.instruction,
+                tools=self.tools
+            )
+            Logger.info(f"Gemini model [{model_name}] instance created successfully.")
+            return model_inst
+        except Exception as err:
+            Logger.warning(f"Failed to create Gemini model [{model_name}].")
+            Logger.warning(f"{err.__class__.__name__}: {err}")
+            return None
+
+    def get_model_instance(self, model_name: str) -> GenerativeModel | None:
+        """Get a model by name or create it if not cached"""
+        if model_name not in self.model_names:
+            self.models[model_name] = self._create_model_instance(model_name)
+            self.model_names.append(model_name)
+        return self.models[model_name]
 
     def get_tools(self):
         self.tools = GeminiToolbox.tools
@@ -123,8 +149,27 @@ class GeminiService:
 
     async def process_func_tool(self, name: str, args: dict[str, object]):
         return await GeminiToolbox.process_func_tool(name, args)
+
+    def get_user_model_name(self, user_id: str) -> str:
+        model_name = self.user_model_names.get(user_id, "Nothing")
+        return model_name
     
-    def get_chat_session(self, user: User | Member) -> ChatSession:
+    def get_chat_session(self, user: User | Member | str) -> ChatSession:
+        """
+        Retrieves or creates a ChatSession for a user.
+        If a new target_model is requested and differs from the current active model,
+        it seamless switches models while preserving conversation history.
+        
+        Args:
+            user (User, Member, str):
+                The user object or the name of the user
+        
+        Returns:
+            chat_session (ChatSession):
+                The specific chat session
+
+        """
+        # Get the user id or name
         if hasattr(user, "id"):
             # Initialize or retrieve the chat session for this specific user
             user_id = str(user.id)
@@ -132,29 +177,105 @@ class GeminiService:
         else:
             user_id = str(user)
             user_name = str(user)
+
+        # Get the model name to use
+        model_name_to_use = self.user_model_names.get(user_id, self.model_name)
+
+        # Case 1: Session does not exist yet -> create brand new chat
         if user_id not in self.chat_sessions:
-            Logger.info(f"New chat session: {user_id}")
+            Logger.info(f"Created new session for user {user_id} using model [{model_name_to_use}]")
+            model_inst = self.get_model_instance(model_name_to_use)
+            self.user_model_names[user_id] = model_name_to_use
+            self.user_prev_model_names[user_id] = model_name_to_use
             # You can add a system instruction here if needed via 'history' or model init
-            self.chat_sessions[user_id] = self.model.start_chat(
+            self.chat_sessions[user_id] = model_inst.start_chat(
                 history=[
                     {"role": "user", "parts": [f"Hello, you can call me {user_name}."]},
                     {"role": "model", "parts": [f"Greetings, {user_name}! How can I assist you today?"]}
                 ]
             )
+
+        # Case 2: Session exists, but model switch requested
+        prev_model_name = self.user_prev_model_names.get(user_id, self.model_name)
+        if model_name_to_use != prev_model_name:
+            Logger.info(f"Switching user {user_id} model from [{prev_model_name}] to [{model_name_to_use}]")
+
+            # Extract existing history from old session
+            old_history = self.chat_sessions[user_id].history
+            
+            # Instantiate new model and pass old history
+            new_model_inst = self.get_model_instance(model_name_to_use)
+            self.chat_sessions[user_id] = new_model_inst.start_chat(history=old_history)
+            self.user_model_names[user_id] = model_name_to_use
+            self.user_prev_model_names[user_id] = model_name_to_use
+        
         return self.chat_sessions[user_id]
+
+    async def rate_limit_switch_global_model(self):
+        prev_model_name = self.model_name
+        self.model_index = self.model_names.index(self.model_name)
+        model_cnt = len(self.model_names)
+        if self.model_index < model_cnt-1:
+            self.model_index += 1
+        else:
+            self.model_index = 0
+        new_model_name = self.model_names[self.model_index]
+        self.set_global_model(new_model_name)
+        log_msg = f"🪫 Model [{prev_model_name}] got rate limited, switching model to [{new_model_name}]"
+        Logger.info(log_msg)
+        await self.report_to_owner(log_msg)
+
+    def switch_user_model(self, user_id: str, new_model_name: str) -> bool:
+        """
+        Explicitly switch a specific user's active model without wiping their history.
+        """
+        if new_model_name not in self.model_names:
+            Logger.warning(f"Invalid model name requested: {new_model_name}")
+            return False
+
+        #self.get_chat_session(user_id, target_model=new_model_name)
+        self.user_model_names[user_id] = new_model_name
+        return True
+
+    def set_global_model(self, new_model_name: str) -> bool:
+        """
+        Changes the model for ALL user sessions.
+        """
+        if new_model_name not in self.model_names:
+            return False
+
+        self.model_name = new_model_name
+        self.model_index = self.model_names.index(self.model_name)
+        Logger.info(f"Global model changed to [{new_model_name}]")
+        for user_name in self.user_model_names:
+            self.user_model_names[user_name] = self.model_name
+        return
+
+    def set_global_default_model(self, new_model_name: str) -> bool:
+        """
+        Changes the default model for all FUTURE sessions.
+        """
+        if new_model_name not in self.model_names:
+            return False
+        
+        self.model_name = new_model_name
+        self.model_index = self.model_names.index(self.model_name)
+        Logger.info(f"Global default model changed to [{new_model_name}]")
+        return True
     
     async def get_response(self, user: User | Member, prompt: str) -> str:
         """
         Retrieves a response from Gemini, maintaining a unique chat session per user.
         """
-        if not self.model:
+        if not self.models:
             return "❌ AI Service is not initialized. Please check API Key."
         
-        # Initialize or retrieve the chat session for this specific user
-        chat = self.get_chat_session(user)
-        chat.enable_automatic_function_calling = True
-        
         try:
+            # Initialize or retrieve the chat session for this specific user
+            chat = self.get_chat_session(user)
+            chat.enable_automatic_function_calling = True
+            Logger.info("Got chat session, waiting for response...")
+
             # Use the default event loop to run the blocking SDK call in a separate thread
             loop = asyncio.get_event_loop()
             
@@ -189,6 +310,7 @@ class GeminiService:
             if "429" in error_msg:
                 log_text = f"🪫 Rate limit hit (429) for model '{self.model_name}'. Please try later"
                 Logger.warning(log_text)
+                await self.rate_limit_switch_global_model()
                 return log_text
 
             issue_text = f"User {user.name} Gemini API error with user {user.name}. Final Error:\n{e}"
@@ -212,7 +334,7 @@ class GeminiService:
         """
         Yields chunks of text as they are generated by the AI.
         """
-        if not self.model:
+        if not self.models:
             yield "❌ AI Service is offline."
             return
 
@@ -229,21 +351,22 @@ class GeminiService:
             })
             has_image = True
         
-        # Note: It is generally not recommended to use chat_session.history for conversations containing images,
-        # because images in the history will quickly consume tokens. Use generate_content directly.
-        if has_image:
-            Logger.info("Image detected, generate content directly")
-            def generate_func():
-               # Use generate_content to support multimodal input
-               return self.model.generate_content(content, stream=True)
-        else:
-            Logger.info("No image detected, use chat session")
-            # Initialize or retrieve the chat session for this specific user
-            chat = self.get_chat_session(user)
-            chat.enable_automatic_function_calling = False
-            generate_func = functools.partial(chat.send_message, prompt, stream=True)
         
         try:
+            # Note: It is generally not recommended to use chat_session.history for conversations containing images,
+            # because images in the history will quickly consume tokens. Use generate_content directly.
+            if has_image:
+                Logger.info("Image detected, generate content directly")
+                def generate_func():
+                    # Use generate_content to support multimodal input
+                    return self.models[self.model_name].generate_content(content, stream=True)
+            else:
+                Logger.info("No image detected, use chat session")
+                # Initialize or retrieve the chat session for this specific user
+                chat = self.get_chat_session(user)
+                chat.enable_automatic_function_calling = False
+                generate_func = functools.partial(chat.send_message, prompt, stream=True)
+
             # We use stream=True to get chunks
             # Since SDK is sync, we run the iterator in a thread-safe way
             loop = asyncio.get_event_loop()
@@ -284,6 +407,7 @@ class GeminiService:
             elif "429" in error_msg:
                 log_msg = f"🪫 Rate limit hit (429). Please wait and retry..."
                 Logger.warning(log_msg)
+                await self.rate_limit_switch_global_model()
                 yield log_msg
             elif "403" in error_msg:
                 log_msg = "❌ Permission denied (403). Your API Key might not have access to this model."
@@ -304,13 +428,13 @@ class GeminiService:
 # Create a singleton instance
 Logger.info(f"__name__ = {__name__}") # src.core.gemini_service
 if __name__ == "src.core.gemini_service":
-    gemini_ai = GeminiService()
+    GeminiAI = GeminiService()
 
 
 # --- Test ---
 if __name__ == "__main__":
     # Create a singleton instance
-    gemini_ai = GeminiService()
+    GeminiAI = GeminiService()
     
     async def print_response(response: AsyncGenerator[str, None]):
         got = False
@@ -338,8 +462,8 @@ if __name__ == "__main__":
         
         test_user_name = "Test User"
         
-        #response = await gemini_ai.get_response("test_user", "Hi there!")
-        response = gemini_ai.get_streaming_response(test_user_name, "Hi there!")
+        #response = await GeminiAI.get_response("test_user", "Hi there!")
+        response = GeminiAI.get_streaming_response(test_user_name, "Hi there!")
         #Logger.info("Got response:")
         await print_response(response)
         Logger.info("--End Init--")
@@ -349,8 +473,8 @@ if __name__ == "__main__":
                 if message == "exit":
                     break
                 Logger.info("Got input message, waiting for response...")
-                #response = await gemini_ai.get_response("test_user", message)
-                response = gemini_ai.get_streaming_response(test_user_name, message)
+                #response = await GeminiAI.get_response("test_user", message)
+                response = GeminiAI.get_streaming_response(test_user_name, message)
                 #Logger.info("Got response:")
                 await print_response(response)
             Logger.info("---Test End---")
