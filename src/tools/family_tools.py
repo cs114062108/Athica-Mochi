@@ -30,4 +30,6 @@ def record_groceries(item_name: str, amount: int) -> str:
     return result
 
 # -- Setup --
-tools = []
+tools = [
+    record_groceries
+]
