@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import json
 import random
@@ -25,10 +27,27 @@ class MonsterManager():
     spread_manager: SpreadManager
     spreadsheet_name: str | None
     
+    # Target Channel IDs
+    target_channel_id_map: dict[str, str]
+    
     def __init__(self, spread_manager: SpreadManager):
         self.spread_manager = spread_manager
         # Please ensure that the correct spreadsheet name is entered in the environmental variables or here.
         self.spreadsheet_name = MONSTER_SPREADSHEET_NAME
+        
+        # -- Target Channel IDs --
+        self.target_channel_id_map = {}
+        self.setup()
+        
+    def setup(self):
+        # -- Target Channel IDs --
+        sheet = self.sync_get_channel_work_sheet()
+        rows = sheet.get_all_records()
+        for row in rows:
+            key = row["guild_id"]
+            val = row["channel_id"]
+            self.target_channel_id_map[key] = val
+        Logger.info(f"target_channel_id_map = {self.target_channel_id_map}")
     
     def get_monster_by_index(self, index: int, wild: bool) -> Monster:
         monster = BotInfo.find_monster(index)
@@ -38,6 +57,13 @@ class MonsterManager():
         return monster
     
     # --- Spread Helpers ---
+    def sync_get_or_create_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
+        """Get or create a worksheet (sync)"""
+        if not self.spread_manager.client:
+            return None
+        
+        return self.spread_manager.sync_get_or_create_worksheet(self.spreadsheet_name, worksheet_name, headers)
+    
     async def get_or_create_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
         """Get or create worksheet"""
         if not self.spread_manager.client:
@@ -51,6 +77,27 @@ class MonsterManager():
             return None
         
         return await self.spread_manager.get_worksheet(self.spreadsheet_name, worksheet_name)
+    
+    def sync_get_channel_work_sheet(self) -> Worksheet:
+        worksheet_name = "target_channel_map"
+        headers = ["guild_id", "channel_id"]
+        return self.sync_get_or_create_worksheet(worksheet_name, headers)
+        
+    async def get_channel_work_sheet(self) -> Worksheet:
+        worksheet_name = "target_channel_map"
+        headers = ["guild_id", "channel_id"]
+        return await self.get_or_create_worksheet(worksheet_name, headers)
+    
+    async def set_monster_target_channel(self, guild_id: str, channel_id: str):
+        if not self.target_channel_id_map.get(guild_id):
+            sheet = await self.get_channel_work_sheet()
+            row = [str(guild_id), str(channel_id)]
+            #sheet.append_row(row)
+            await self.spread_manager.sheet_append_row(sheet, row)
+            self.target_channel_id_map[guild_id] = channel_id
+            Logger.info(f"Monster channel in guild {guild_id} has been set to {channel_id}")
+        else:
+            pass
     
     async def save_monster_to_worksheet(self, user_name: str, monster: Monster, interaction: Interaction) -> bool:
         # Prepare Monster
@@ -72,7 +119,8 @@ class MonsterManager():
             return
         # Save
         Logger.info("Saving...")
-        sheet.append_row(monster_row)
+        #sheet.append_row(monster_row)
+        await self.spread_manager.sheet_append_row(sheet, monster_row)
         Logger.info("Saved!")
     
     async def read_monsters_info(self, user_name: str) -> list[Monster]:

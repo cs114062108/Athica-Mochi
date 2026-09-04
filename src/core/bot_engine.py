@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import discord
 from discord.ext import commands
 import os
@@ -6,7 +8,7 @@ from typing import override
 """
 For resource_manager to get bot's emojis, stickers, sounds
 """
-from src.core.services import resource_manager
+from src.core.services import resource_manager, monster_manager, family_manager
 from src.core.gemini_service import GeminiAI
 
 # API
@@ -33,11 +35,6 @@ class BotEngine(commands.Bot):
     def __init__(self, intents: discord.Intents, guilds: list[discord.Object] | None, guild: discord.Object | None = None):
         super().__init__(command_prefix='!', intents=intents)
         
-        # --- Pass bot ---
-        # For resource_manager to get bot's emojis, stickers, sounds
-        resource_manager.pass_bot(self)
-        GeminiAI.pass_bot(self)
-        
         # My guilds
         self.guild = guild
         if guilds is not None:
@@ -53,10 +50,30 @@ class BotEngine(commands.Bot):
         for filename in os.listdir("./src/cogs"):
             if filename.endswith(".py"):
                 self.initial_extensions.append("src.cogs." + filename[:-3]) # import cogs like module
-        print(self.initial_extensions)
+        Logger.info(f"initial_extensions = {self.initial_extensions}")
 
+    async def setup_services(self):
+        """Setup other services"""
+        Logger.info("Setup other services")
+        monster_manager.setup()
+        family_manager.setup()
+    
+    async def passes_bot(self):
+        """Passes the bot instance to some other services"""
+        Logger.info("Passing the bot instance to other services")
+        # For resource_manager to get bot's emojis, stickers, sounds
+        resource_manager.pass_bot(self)
+        GeminiAI.pass_bot(self)
+        await family_manager.pass_bot(self)
+    
     async def setup_hook(self):
         """Run when setting up"""
+        # -- Setup other services --
+        #await self.setup_services()
+        
+        # -- Pass bot --
+        await self.passes_bot()
+        
         # Load cogs
         Logger.info(f"Loading {len(self.initial_extensions)} cog files")
         count = 0

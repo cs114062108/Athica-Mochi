@@ -1,7 +1,11 @@
+from __future__ import annotations
+
 import os
 import json
 import asyncio
 import functools
+
+from typing import Sequence
 
 # API
 from src.data.api import *
@@ -15,6 +19,7 @@ from src.utils import Logger
 # Google Spreadsheat
 import gspread
 from gspread import Spreadsheet, Worksheet
+from gspread.worksheet import JSONResponse
 from google.oauth2.service_account import Credentials
 
 class SpreadManager():
@@ -130,4 +135,17 @@ class SpreadManager():
             # If it does not exist, create a new worksheet and initialize the fields.
             new_sheet = self.sync_creat_worksheet(spread, worksheet_name, headers)
             return new_sheet
+    
+    def sync_sheet_append_row(self, sheet: Worksheet, values: Sequence[str | int | float]) -> JSONResponse:
+        return sheet.append_row(values)
+    
+    async def sheet_append_row(self, sheet: Worksheet, values: Sequence[str | int | float]) -> JSONResponse:
+        """Sheet append row asynchronously"""
+        return await self.run_blocking(self.sync_sheet_append_row, sheet, values)
+    
+    def sync_sheet_get_all_records(self, sheet: Worksheet) -> list[dict[str, int | float | str]]:
+        return sheet.get_all_records()
+    
+    async def sheet_get_all_records(self, sheet: Worksheet) -> list[dict[str, int | float | str]]:
+        return await self.run_blocking(self.sync_sheet_get_all_records, sheet)
     

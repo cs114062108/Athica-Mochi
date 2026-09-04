@@ -96,7 +96,13 @@
              Now gemini AI knows user's name
              === Git Pushed === -- Gemini knows user name
 
-[2026/08/30] lalalalalala
-             lalalalalala
+[2026/08/30] I was asked to add some functions to the bot
+             I forget to write it down
+
+[2026/09/01] GeminiService model switch mechanism naive
+
+[2026/09/04] ExtensionEngine, Toolbox: Make GeminiToolbox load in tool files like modules
+             Gemini, Family: Move DM call gemini AI agent and grocery app commands from Gemini to Family
+             Toolbox, FamilyManager: move grocery record from GeminiToolbox to family_manager
 
              abcdefghijklmnopqrstuvwxyz

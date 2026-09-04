@@ -56,15 +56,16 @@ class StoreDataSheets(commands.Cog):
             # Acknowledge that a message should be sent later (ignore the default 3 seconds)
             await interaction.response.defer(ephemeral=True)
             
-            # 填入你的試算表名稱或 URL
-            #sheet = self.client.open("你的試算表名稱").get_worksheet(0)
+            # Enter your spreadsheet name or URL
+            #sheet = self.client.open("your-spreadsheet-name").get_worksheet(0)
             #sheet = self.client.open("discord-bot-message-data").get_worksheet(0)
             guild_id = str(interaction.guild_id) if interaction.guild_id else str(interaction.user.id)
             sheet = await self.get_or_create_worksheet(guild_id)
             
-            # 準備存入的資料：user id, user name, time, content
+            # Data to be stored: user id, user name, time, content
             row = [str(interaction.user), str(interaction.created_at), content]
-            sheet.append_row(row)
+            #sheet.append_row(row)
+            await spread_manager.sheet_append_row(sheet, row)
             
             await interaction.followup.send(f"✅ Data stored to spreadsheet: `{content}`", ephemeral=True)
             Logger.info(f"Data stored to spreadsheet: '{content}'")
@@ -85,13 +86,16 @@ class StoreDataSheets(commands.Cog):
             # Acknowledge that a message should be sent later (ignore the default 3 seconds)
             await interaction.response.defer()
             
-            #sheet = self.client.open("你的試算表名稱").get_worksheet(0)
+            #sheet = self.client.open("your-spreadsheet-name").get_worksheet(0)
             #sheet = self.client.open("discord-bot-message-data").get_worksheet(0)
             guild_id = str(interaction.guild_id) if interaction.guild_id else str(interaction.user.id)
             sheet = await self.get_or_create_worksheet(guild_id)
             
             #rows = sheet.get_all_values()
-            rows = sheet.get_all_records() # 這會自動根據第一行欄位名稱轉成字典格式
+            # This automatically converts the data into a dictionary format based on the column names in the first row.
+            #rows = sheet.get_all_records()
+            rows = await spread_manager.sheet_get_all_records(sheet)
+            
             if not rows:
                 await interaction.response.send_message("No recent data")
                 return
@@ -107,7 +111,7 @@ class StoreDataSheets(commands.Cog):
                     msg_strs.append(f"**{user.display_name}**: {content}")
             #print(f"data = {data}")
             
-            output = json.dumps(data, indent=2)
+            output = json.dumps(data, indent=2, ensure_ascii=False)
             await interaction.followup.send("All stored data: \n" + f"```\n{output}\n```" + "\n")
             
             output = "\n".join(msg_strs)

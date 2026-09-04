@@ -137,7 +137,6 @@ async def load_error(ctx: commands.Context, error: commands.CommandError):
         await check_load_error(ctx, error)
 
 @bot.command()
-#@has_permissions(administrator=True) # check admin
 async def reload(ctx: commands.Context, extension: str, bot_name: str):
     """Reload refresh cog file (Developer only)"""
     # Check Developer
@@ -247,40 +246,6 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
         return
     Logger.info("Slash command error handled")
 
-
-# -- When someone try to add the bot to their servers --
-"""
-@bot.event
-async def on_guild_join(guild: discord.Guild):
-    # We wait a moment to ensure the log is processed, to check the inviter
-    inviter = None
-    try:
-        async for entry in guild.audit_logs(action=discord.AuditLogAction.bot_add, limit=1):
-            inviter = entry.user
-            Logger.info(f"[SERVER INVITE] {inviter.name} added the bot to guild: {guild.name} ({guild.id})")
-    except Exception as e:
-        Logger.warning(f"[SERVER INVITE] Error reading audit log: {e}")
-        await guild.system_channel.send("Whoever added me, you did not gave me admisnistrator access, I cannot read the audit log")
-    
-    if inviter:
-        await guild.system_channel.send(f"{inviter.mention} Hi, admin of this server {guild.name}!")
-    
-    # Check guild
-    if guild.id not in GUILD_IDS:
-        Logger.info(f"[SERVER INVITE] Unauthorized join attempt: {guild.name} ({guild.id})")
-        # Check inviter
-        if (inviter is not None) and (await bot.is_owner(inviter)):
-            await guild.system_channel.send("Developer detected. Initializing debug mode.")
-            Logger.info("[SERVER INVITE] But you are my developer")
-            
-            # Set default role colour
-            await set_default_role_color(guild)
-        else:
-            await guild.system_channel.send("I should not be in this server, bye!")
-            await guild.leave()
-            Logger.info("[SERVER INVITE] And you are NOT my developer, so I left")
-"""
-
 # Set default role color
 async def set_default_role_color(guild: discord.Guild, interaction: discord.Interaction | None = None):
     # Get the bot's own member object in this specific server
@@ -312,32 +277,33 @@ if IS_CLOUD:
     
     @app.route('/')
     def home():
-        return "The bot Athica Mochi is alive and running on Cloud!"
+        text = "The bot Athica Mochi is alive and running on Cloud!"
+        return text
 
     def run_web():
         """
-        # 雲端平台會提供 PORT 變數
+        # The cloud platform will provide the PORT variable. (?)
         port = int(os.environ.get("PORT", 8080))
         app.run(host='0.0.0.0', port=port)
         """
-        # Render 會自動注入 PORT 環境變數
+        # Render automatically injects the PORT environment variable. (?)
         port = int(os.environ.get("PORT", 10000))
-        # 必須使用 0.0.0.0 才能讓外部訪問
+        # You must use 0.0.0.0 to allow external access.
         app.run(host='0.0.0.0', port=port)
 
     def keep_alive():
         t = Thread(target=run_web)
         t.start()
-        Logger.info("ℹ️ 偵測到雲端環境，已啟動 Keep-alive 網頁伺服器。")
+        Logger.info("ℹ️ Cloud environment detected; Keep-alive web server started.")
 else:
     def keep_alive():
-        Logger.info("ℹ️ 偵測到本地環境，跳過 Keep-alive 伺服器。")
+        Logger.info("ℹ️ Local environment detected; skipping Keep-alive server.")
 # ----------------------------
 
 # -- Start the bot --
 async def start_bot_with_retry(bot: BotEngine, token):
     """
-    帶有重試機制的啟動函數，應對 429 Too Many Requests
+    Startup function with a retry mechanism to handle "429 Too Many Requests" errors.
     """
     retry_count = 0
     max_retries = 5
@@ -350,11 +316,11 @@ async def start_bot_with_retry(bot: BotEngine, token):
         except discord.errors.HTTPException as e:
             if e.status == 429:
                 wait_time = backoff[min(retry_count, len(backoff)-1)]
-                Logger.warning(f"⚠️ 遭到 Discord 速率限制 (429)。嘗試更換 Region 或等待 {wait_time} 秒後重試...")
+                Logger.warning(f"⚠️ Hit Discord rate limit (429). Try changing the region or wait {wait_time} seconds before retrying...")
                 try:
                     retry_after = e.response.headers.get("Retry-After")
                     retry_after = int(retry_after)
-                    Logger.warning(f"Discord 建議等待秒數：{retry_after}")
+                    Logger.warning(f"Discord recommended wait time (seconds): {retry_after}")
                     await asyncio.sleep(retry_after)
                 except Exception as e:
                     Logger.warning("Some error happend, failed to wait for recommended seconds")

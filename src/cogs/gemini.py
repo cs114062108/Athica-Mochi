@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import discord
 from discord.ext import commands
 from discord import app_commands
@@ -10,7 +12,7 @@ import time
 
 # Gemini
 from src.core.gemini_service import GeminiAI
-from src.core.gemini_tools import GeminiToolbox
+from src.core.gemini_toolbox import GeminiToolbox
 
 # API
 from src.data.api import *
@@ -25,62 +27,7 @@ class AICog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    # --- Events ---
-    @commands.Cog.listener()
-    async def on_message(self, message: discord.Message):
-        """Use gemini API directly in chat in some condition"""
-        # Not the bot itself
-        if message.author == self.bot.user:
-            return
-        
-        # Not another bot
-        if message.author.bot:
-            return
-
-        in_dm = not message.guild
-        not_prefix = not message.content.startswith('!')
-        condition = in_dm and not_prefix
-        if condition:
-            await self.call_chat(message)
-
-    # -- Helpers --
-    async def call_chat(self, message: discord.Message):
-        user = message.author
-        prompt = message.content
-        async with message.channel.typing():
-            response_text = await GeminiAI.get_response(user, prompt)
-            await message.reply(response_text)
-
     # --- App commands --
-    @app_commands.command(name="check_groceries", description="Check all the groceries the AI recorded")
-    @helper.maybe_guilds
-    async def check_groceries(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=(interaction.guild is not None))
-
-        # Check owner
-        if not (await self.bot.is_owner(interaction.user)):
-            await interaction.followup.send("No, you are not my owner!")
-            return
-
-        groceries_dict = GeminiToolbox.items_dict
-        groceries_dict_text = json.dumps(groceries_dict, indent=2)
-        output_text = "All groceries recorded by Gemini AI:\n"
-        output_text += f"```\n{groceries_dict_text}\n```"
-        await interaction.followup.send(output_text)
-
-    @app_commands.command(name="add_groceries", description="Add or remove grocery from the list")
-    @helper.maybe_guilds
-    async def add_groceries(self, interaction: discord.Interaction, item_name: str, amout: int):
-        await interaction.response.defer(ephemeral=(interaction.guild is not None))
-
-        # Check owner
-        if not (await self.bot.is_owner(interaction.user)):
-            await interaction.followup.send("No, you are not my owner!")
-            return
-
-        succeed, final_amout = GeminiToolbox.add_or_use_item(item_name, amout)
-        await interaction.followup.send(f"{'Succeeded' if succeed else 'Failed'}, the final amout of '{item_name}' is {final_amout}")
-
     @app_commands.command(name="chat", description="Chat with Gemini AI")
     @helper.maybe_guilds
     async def chat_slash(self, interaction: discord.Interaction, message: str):
@@ -172,7 +119,7 @@ class AICog(commands.Cog):
                 inline=False
             )
             
-            final_embed.set_footer(text="Powered by Gemini 3 Flash")
+            embed.set_footer(text=f"Powered by {GeminiAI.get_user_model_name(user_id)}")
             
             # Send final version without the cursor
             await interaction.edit_original_response(embed=final_embed)
@@ -192,3 +139,4 @@ class AICog(commands.Cog):
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(AICog(bot))
+    

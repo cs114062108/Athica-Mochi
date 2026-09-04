@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from src.core.bot_engine import BotEngine
 
 # Tools
-from src.core.gemini_tools import GeminiToolbox, ToolType
+from src.core.gemini_toolbox import GeminiToolbox, ToolType
 
 class GeminiService:
     """
@@ -145,7 +145,8 @@ class GeminiService:
     
     async def report_to_owner(self, issue_text: str):
         if self.bot:
-            await self.bot.send_to_owner(issue_text)
+            output_text = f"```\n{issue_text}\n```"
+            await self.bot.send_to_owner(output_text)
 
     async def process_func_tool(self, name: str, args: dict[str, object]):
         return await GeminiToolbox.process_func_tool(name, args)
@@ -292,6 +293,7 @@ class GeminiService:
             
             if response and response.text:
                 Logger.info(f"The AI has completed its response for {user.name}")
+                response_text = response.text
                 return response.text
             else:
                 return "❌ AI returned an empty response."
@@ -313,7 +315,7 @@ class GeminiService:
                 await self.rate_limit_switch_global_model()
                 return log_text
 
-            issue_text = f"User {user.name} Gemini API error with user {user.name}. Final Error:\n{e}"
+            issue_text = f"⚠️ User {user.display_name}({user.name}) encountered Gemini API error. Final Error:\n{e}"
             Logger.warning(issue_text)
             await self.report_to_owner(issue_text)
             

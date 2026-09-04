@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import discord
 from discord.ext import commands, tasks
 from discord import app_commands
@@ -45,15 +47,11 @@ class MonsterCog(commands.Cog):
     
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        
         # -- Target Channel IDs --
-        self.target_channel_id_map = {}
-        sheet = self.sync_get_channel_work_sheet()
-        rows = sheet.get_all_records()
-        for row in rows:
-            key = row["guild_id"]
-            val = row["channel_id"]
-            self.target_channel_id_map[key] = val
+        self.target_channel_id_map = monster_manager.target_channel_id_map
         Logger.info(f"target_channel_id_map = {self.target_channel_id_map}")
+        
         # -- Guilds message count --
         self.guilds_message_count = {}
         # -- Start Background Tasks --
@@ -69,7 +67,7 @@ class MonsterCog(commands.Cog):
         if not spread_manager.client:
             return None
         
-        # 請確保在環境變數或這裡填入正確的試算表名稱
+        # Please ensure the correct spreadsheet name is entered in the environment variables or here.
         spreadsheet_name = MONSTER_SPREADSHEET_NAME
         
         return spread_manager.sync_get_or_create_worksheet(spreadsheet_name, worksheet_name, headers)
@@ -80,7 +78,7 @@ class MonsterCog(commands.Cog):
         if not spread_manager.client:
             return None
         
-        # 請確保在環境變數或這裡填入正確的試算表名稱
+        # Please ensure the correct spreadsheet name is entered in the environment variables or here.
         spreadsheet_name = MONSTER_SPREADSHEET_NAME
         
         return await spread_manager.get_or_create_worksheet(spreadsheet_name, worksheet_name, headers)
@@ -118,7 +116,7 @@ class MonsterCog(commands.Cog):
             Logger.info(f"Guild {guild_id} doesn't have monster target channel, ignore it")
             return
         self.guilds_message_count[guild_id] = self.guilds_message_count.get(guild_id, 0) + 1
-        output = json.dumps(self.guilds_message_count, indent=2)
+        output = json.dumps(self.guilds_message_count, indent=2, ensure_ascii=False)
         print(output)
         
     @commands.Cog.listener()
@@ -151,7 +149,7 @@ class MonsterCog(commands.Cog):
                 return
         
         self.guilds_message_count[guild_id] = self.guilds_message_count.get(guild_id, 0) + 1
-        output = json.dumps(self.guilds_message_count, indent=2)
+        output = json.dumps(self.guilds_message_count, indent=2, ensure_ascii=False)
         print(output)
     
     # --- Slash Commands ---
@@ -165,7 +163,7 @@ class MonsterCog(commands.Cog):
             return
         
         msg_str = f"{interaction.user.mention} Developer, here is the monster guilds message count map:" + '\n'
-        map_str = json.dumps(self.guilds_message_count, indent=2)
+        map_str = json.dumps(self.guilds_message_count, indent=2, ensure_ascii=False)
         msg_str += f"```\n{map_str}\n```"
         msg_str += f"Current guild id: `{interaction.guild_id}`"
         await interaction.response.send_message(msg_str, ephemeral=True)
@@ -178,15 +176,17 @@ class MonsterCog(commands.Cog):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
         
+        # Check admin
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.followup.send("You must be an admin to run this command", ephemeral=True) # sent only to the user
+            return
+        
         guild_id = interaction.guild_id
         channel_id = interaction.channel_id
         if not self.target_channel_id_map.get(guild_id):
-            sheet = await self.get_channel_work_sheet()
-            row = [str(guild_id), str(channel_id)]
-            sheet.append_row(row)
-            self.target_channel_id_map[guild_id] = channel_id
+            await monster_manager.set_monster_target_channel(guild_id, channel_id)
+            self.target_channel_id_map = monster_manager.target_channel_id_map
             await interaction.followup.send("Now monsters will spawn in this channel of the server!")
-            Logger.info(f"Monster channel in guild {guild_id} has been set to {channel_id}")
         else:
             await interaction.followup.send("Monster channel in this server has already been set!")
     
@@ -245,7 +245,7 @@ class MonsterCog(commands.Cog):
         
         """
         last_three_monsters_info = monsters_info[:3]
-        output = json.dumps(last_three_monsters_info, indent=2)
+        output = json.dumps(last_three_monsters_info, indent=2, ensure_ascii=False)
         await interaction.followup.send(f"{user.mention} Last three monsters info:" + f"```\n{output}\n```")
         """
         
@@ -366,7 +366,7 @@ class MonsterCog(commands.Cog):
                 Logger.info("Try spawning a wild monster every 5 minutes!")
                 Logger.info(f"Guild {guild_id} message count {guild_message_count} met expectations, try to spawn wild monster")
                 Logger.info("Message count cleared")
-                output = json.dumps(self.guilds_message_count, indent=2)
+                output = json.dumps(self.guilds_message_count, indent=2, ensure_ascii=False)
                 print(output)
                 # Get the target channel
                 channel = self.bot.get_channel(channel_id)
