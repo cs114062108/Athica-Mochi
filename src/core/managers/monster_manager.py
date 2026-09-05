@@ -7,6 +7,9 @@ import random
 import discord
 from discord import Interaction
 
+from discord.ext.commands import Bot
+from discord.app_commands import AppCommand
+
 # API
 from src.data.api import *
 # Load
@@ -48,6 +51,15 @@ class MonsterManager():
             val = row["channel_id"]
             self.target_channel_id_map[key] = val
         Logger.info(f"target_channel_id_map = {self.target_channel_id_map}")
+
+    async def pass_bot(self, bot: Bot):
+        """Pass the bot to family_manager"""
+        self.bot = bot
+        if self.bot is not None:
+            Logger.info(f"Bot {self.bot.__class__.__name__} passed to family_manager")
+            #self.bot.get_user()
+        else:
+            Logger.warning("Error passing bot")
     
     def get_monster_by_index(self, index: int, wild: bool) -> Monster:
         monster = BotInfo.find_monster(index)
@@ -55,6 +67,15 @@ class MonsterManager():
         monster["evolve_index"] = monster.get("evolve_index", -1)
         monster["wild"] = 1 if wild else 0
         return monster
+
+    def is_monster_target_channel(self, interaction: Interaction) -> bool:
+        guild_id = interaction.guild_id
+        channel_id = interaction.channel_id
+        target_channel_id = self.target_channel_id_map.get(guild_id)
+        if target_channel_id:
+            if channel_id == target_channel_id:
+                return True
+        return False
     
     # --- Spread Helpers ---
     def sync_get_or_create_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
@@ -128,6 +149,7 @@ class MonsterManager():
         if not sheet:
             return []
         Logger.info("Getting all monsters records...")
-        monster_rows = sheet.get_all_records()
+        #monster_rows = sheet.get_all_records()
+        monster_rows = await self.spread_manager.sheet_get_all_records(sheet)
         Logger.info("Got all monster records")
         return monster_rows

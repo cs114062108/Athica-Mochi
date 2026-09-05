@@ -35,9 +35,6 @@ class MonsterCog(commands.Cog):
     """Monster cog"""
     bot: commands.Bot
     
-    # Target Channel IDs
-    target_channel_id_map: dict[str, str]
-    
     # Guilds message count
     guilds_message_count: dict[int, int]
     
@@ -48,10 +45,6 @@ class MonsterCog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         
-        # -- Target Channel IDs --
-        self.target_channel_id_map = monster_manager.target_channel_id_map
-        Logger.info(f"target_channel_id_map = {self.target_channel_id_map}")
-        
         # -- Guilds message count --
         self.guilds_message_count = {}
         # -- Start Background Tasks --
@@ -59,39 +52,6 @@ class MonsterCog(commands.Cog):
         # -- Bot Emojis --
         self.bot_emojis = []
         self.bot_emojis_got = False
-    
-    # --- Spread Helpers ---
-    @staticmethod
-    def sync_get_or_create_worksheet(worksheet_name: str, headers: list[str]) -> Worksheet:
-        """Get or create a worksheet (sync)"""
-        if not spread_manager.client:
-            return None
-        
-        # Please ensure the correct spreadsheet name is entered in the environment variables or here.
-        spreadsheet_name = MONSTER_SPREADSHEET_NAME
-        
-        return spread_manager.sync_get_or_create_worksheet(spreadsheet_name, worksheet_name, headers)
-    
-    @staticmethod
-    async def get_or_create_worksheet(worksheet_name: str, headers: list[str]) -> Worksheet:
-        """Get or create a worksheet"""
-        if not spread_manager.client:
-            return None
-        
-        # Please ensure the correct spreadsheet name is entered in the environment variables or here.
-        spreadsheet_name = MONSTER_SPREADSHEET_NAME
-        
-        return await spread_manager.get_or_create_worksheet(spreadsheet_name, worksheet_name, headers)
-    
-    def sync_get_channel_work_sheet(self) -> Worksheet:
-        worksheet_name = "target_channel_map"
-        headers = ["guild_id", "channel_id"]
-        return self.sync_get_or_create_worksheet(worksheet_name, headers)
-    
-    async def get_channel_work_sheet(self) -> Worksheet:
-        worksheet_name = "target_channel_map"
-        headers = ["guild_id", "channel_id"]
-        return await self.get_or_create_worksheet(worksheet_name, headers)
     
     # --- Events ---
     @commands.Cog.listener()
@@ -110,7 +70,7 @@ class MonsterCog(commands.Cog):
         # -- Count messages in each guild --
         guild_id = message.guild.id
         # Check if the guild has monster target channel
-        if guild_id in self.target_channel_id_map:
+        if guild_id in monster_manager.target_channel_id_map:
             Logger.info(f"Guild {guild_id} has monster target channel, count messages")
         else:
             Logger.info(f"Guild {guild_id} doesn't have monster target channel, ignore it")
@@ -134,7 +94,7 @@ class MonsterCog(commands.Cog):
         # -- Count messages in each guild --
         guild_id = message.guild.id
         # Check if the guild has monster target channel
-        if guild_id in self.target_channel_id_map:
+        if guild_id in monster_manager.target_channel_id_map:
             Logger.info(f"Guild {guild_id} has monster target channel, count messages")
         else:
             Logger.info(f"Guild {guild_id} doesn't have monster target channel, ignore it")
@@ -183,9 +143,8 @@ class MonsterCog(commands.Cog):
         
         guild_id = interaction.guild_id
         channel_id = interaction.channel_id
-        if not self.target_channel_id_map.get(guild_id):
+        if not monster_manager.target_channel_id_map.get(guild_id):
             await monster_manager.set_monster_target_channel(guild_id, channel_id)
-            self.target_channel_id_map = monster_manager.target_channel_id_map
             await interaction.followup.send("Now monsters will spawn in this channel of the server!")
         else:
             await interaction.followup.send("Monster channel in this server has already been set!")
@@ -197,7 +156,7 @@ class MonsterCog(commands.Cog):
     async def check_monster_target_channel(self, interaction: discord.Interaction):
         guild_id = interaction.guild_id
         channel_id = interaction.channel_id
-        target_channel_id = self.target_channel_id_map.get(guild_id)
+        target_channel_id = monster_manager.target_channel_id_map.get(guild_id)
         if target_channel_id:
             if channel_id == target_channel_id:
                 await interaction.response.send_message("Yes, this is the target monster channel of this server!")
@@ -218,7 +177,7 @@ class MonsterCog(commands.Cog):
             return
         
         # Not target channel
-        if self.is_monster_target_channel(interaction):
+        if monster_manager.is_monster_target_channel(interaction):
             await interaction.response.send_message("You shall not summon monster in the wild monster target channel!")
             return
         
@@ -359,10 +318,11 @@ class MonsterCog(commands.Cog):
     async def wild_monster_task(self):
         #Logger.info("Try spawning a wild monster every 5 minutes!")
         # Spawn the wild monster if messsage of guild met expectations
-        for guild_id, channel_id in self.target_channel_id_map.items():
+        for guild_id, channel_id in monster_manager.target_channel_id_map.items():
             # Check guild message count
             guild_message_count = self.guilds_message_count.get(guild_id, 0)
-            if guild_message_count >= 10 or (not(IS_CLOUD) and guild_message_count > 0):
+            local_whatever = (not(IS_CLOUD) and guild_message_count > 0)
+            if guild_message_count >= 10 or local_whatever:
                 Logger.info("Try spawning a wild monster every 5 minutes!")
                 Logger.info(f"Guild {guild_id} message count {guild_message_count} met expectations, try to spawn wild monster")
                 Logger.info("Message count cleared")
@@ -379,7 +339,6 @@ class MonsterCog(commands.Cog):
             
             # Reset message count no matter what
             self.guilds_message_count[guild_id] = 0
-            return
     
     @wild_monster_task.before_loop
     async def before_my_task(self):
@@ -431,15 +390,6 @@ class MonsterCog(commands.Cog):
         mons_emoji = None
         mons_emoji = await resource_manager.get_emoji(f"menusprite{monster_index}")
         return mons_emoji
-    
-    def is_monster_target_channel(self, interaction: Interaction) -> bool:
-        guild_id = interaction.guild_id
-        channel_id = interaction.channel_id
-        target_channel_id = self.target_channel_id_map.get(guild_id)
-        if target_channel_id:
-            if channel_id == target_channel_id:
-                return True
-        return False
         
 
 async def setup(bot: commands.Bot):

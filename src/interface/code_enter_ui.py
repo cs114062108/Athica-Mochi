@@ -42,22 +42,18 @@ class CodeEnterView(AutoDisableView):
     You must use its send() to send it
     """
     code: int
-    inviter: User | Member
-    guild: Guild
+    user: User | Member
     channel: TextChannel | None
     
     stopped: bool
     granted: bool
     
-    def __init__(self, code: int, inviter: User | Member, guild: Guild, channel: TextChannel | None = None, timeout: float | None = 60):
+    def __init__(self, code: int, user: User | Member, channel: TextChannel | None = None, timeout: float | None = 60):
         super().__init__(timeout=timeout)
         
         self.code = code
-        self.inviter = inviter
-        self.guild = guild
+        self.user = user
         self.channel = channel
-        if not self.channel:
-            self.channel = self.guild.system_channel
         
         self.stopped = False
         self.granted = False
@@ -83,7 +79,7 @@ class CodeEnterView(AutoDisableView):
     @ui.button(label="Enter code!", style=discord.ButtonStyle.primary)
     async def open_modal(self, interaction: discord.Interaction, button: ui.Button):
         # Check user
-        if interaction.user != self.inviter:
+        if interaction.user != self.user:
             await interaction.response.send_message("No, not you!", ephemeral=True)
             return
         
@@ -112,3 +108,15 @@ class CodeEnterView(AutoDisableView):
         self.add_item(btn)
         await super().stop()
 
+class GuildCodeEnterView(CodeEnterView):
+    inviter: User | Member
+    guild: Guild
+    channel: TextChannel | None
+
+    def __init__(self, code: int, inviter: User | Member, guild: Guild, channel: TextChannel | None = None, timeout: float | None = 60):
+        super().__init__(code=code, user=inviter, channel=channel, timeout=timeout)
+
+        self.inviter = inviter
+        self.guild = guild
+        if not self.channel:
+            self.channel = self.guild.system_channel

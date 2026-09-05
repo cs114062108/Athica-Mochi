@@ -16,6 +16,24 @@ ASSETS_DIR = Path("assets")
 
 INFO_JSON_PATH: str = ASSETS_DIR / "data/info0.json"
 
+def load_html_file(file_name: Path) -> str:
+    Logger.info(f"Loading HTML: {file_name}")
+    path = Path(file_name)
+
+    base_path = ASSETS_DIR / "templates"
+
+    if not path.is_absolute():
+        path = base_path / path
+    
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            content = f.read()
+    else:
+        content = f"""<h1>Very sorry</h1><br>But the <b>file '{file_name}'</b> is not found"""
+        Logger.warning(f"Failed to load html: {path}")
+    
+    return content
+
 def load_data(path: str, is_asset: bool = True) -> dict | None:
     Logger.info(f"Loading data: {path}")
     if is_asset:

@@ -17,6 +17,8 @@ from threading import Thread
 from src.data.api import *
 # Logger
 from src.utils import Logger
+# Loader
+from src.utils import loader
 # Helper
 from src.utils import send_error, send_error_ctx
 from src.utils import helper
@@ -215,7 +217,7 @@ async def set_default_color(interaction: discord.Interaction):
         return
     # Acknowledge that a message should be sent later (ignore the default 3 seconds)
     await interaction.response.defer(ephemeral=True)
-    await set_default_role_color(interaction.guild, interaction)
+    await bot.set_default_role_color(interaction.guild, interaction)
 
 # Slash command error
 @bot.tree.error
@@ -246,38 +248,27 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
         return
     Logger.info("Slash command error handled")
 
-# Set default role color
-async def set_default_role_color(guild: discord.Guild, interaction: discord.Interaction | None = None):
-    # Get the bot's own member object in this specific server
-    me = guild.me
-    
-    # Find the "Integrated Role" 
-    # This is the role that shares the bot's name and is managed by the bot
-    for role in guild.roles:
-        if role.managed and role.name == me.name:
-            try:
-                # Set the color (e.g., Blurple or a custom Hex)
-                await role.edit(colour=discord.Color.from_str("#BF75DF"), reason="Auto-color on join")
-                Logger.info(f"Successfully colored my role in {guild.name}")
-                if interaction:
-                    await interaction.followup.send(f"Successfully colored my role in {guild.name}")
-            except discord.Forbidden:
-                Logger.info(f"I don't have permission to edit my role in {guild.name}")
-                if interaction:
-                    await interaction.followup.send(f"I don't have permission to edit my role in {guild.name}")
-            break
-    else:
-        Logger.info(f"I did not found my role in {guild.name}")
-        if interaction:
-            await interaction.followup.send(f"I did not found my role in {guild.name}")
-
 # --- Keep Alive Web Server ---
 if IS_CLOUD:
-    app = Flask('')
+    app = Flask("")
+
+    HOME_HTML = loader.load_html_file("main.html")
+    SQUARES_HTML = loader.load_html_file("squares.html")
+    SOLAR_SYSTEM_HTML = loader.load_html_file("solar_system.html")
     
-    @app.route('/')
+    @app.route("/")
     def home():
-        text = "The bot Athica Mochi is alive and running on Cloud!"
+        text = HOME_HTML
+        return text
+
+    @app.route("/squares")
+    def squares():
+        text = SQUARES_HTML
+        return text
+
+    @app.route("/solar-system")
+    def solar_system():
+        text = SOLAR_SYSTEM_HTML
         return text
 
     def run_web():
@@ -299,39 +290,10 @@ else:
     def keep_alive():
         Logger.info("ℹ️ Local environment detected; skipping Keep-alive server.")
 # ----------------------------
-
-# -- Start the bot --
-async def start_bot_with_retry(bot: BotEngine, token):
-    """
-    Startup function with a retry mechanism to handle "429 Too Many Requests" errors.
-    """
-    retry_count = 0
-    max_retries = 5
-    backoff = [10, 30, 60, 120, 300] # 秒
-
-    while retry_count < max_retries:
-        try:
-            await bot.start(token)
-            break
-        except discord.errors.HTTPException as e:
-            if e.status == 429:
-                wait_time = backoff[min(retry_count, len(backoff)-1)]
-                Logger.warning(f"⚠️ Hit Discord rate limit (429). Try changing the region or wait {wait_time} seconds before retrying...")
-                try:
-                    retry_after = e.response.headers.get("Retry-After")
-                    retry_after = int(retry_after)
-                    Logger.warning(f"Discord recommended wait time (seconds): {retry_after}")
-                    await asyncio.sleep(retry_after)
-                except Exception as e:
-                    Logger.warning("Some error happend, failed to wait for recommended seconds")
-                await asyncio.sleep(wait_time)
-                retry_count += 1
-            else:
-                Logger.warning("Some other http exception")
   
 # --- Run the bot ---
 async def main():
-    # 執行環境判斷後的行為
+    # Behavior after determining the execution environment
     keep_alive()
     
     if IS_CLOUD:
@@ -344,7 +306,7 @@ async def main():
     
     async with bot:
         #await bot.start(token) # Must be commented off
-        await start_bot_with_retry(bot, token)
+        await bot.start_with_retry(token)
 
 if __name__ == "__main__":
     if (TOKEN is not None) or (TEST_TOKEN is not None):
@@ -354,4 +316,4 @@ if __name__ == "__main__":
         except KeyboardInterrupt:
             Logger.info("The bot has been shut down! Bye!")
     else:
-        Logger.error("錯誤：找不到 DISCORD_TOKEN。請檢查 .env 檔案。")
+        Logger.error("Error: DISCORD_TOKEN not found. Please check the .env file.")

@@ -145,8 +145,7 @@ class GeminiService:
     
     async def report_to_owner(self, issue_text: str):
         if self.bot:
-            output_text = f"```\n{issue_text}\n```"
-            await self.bot.send_to_owner(output_text)
+            await self.bot.report_to_owner(issue_text)
 
     async def process_func_tool(self, name: str, args: dict[str, object]):
         return await GeminiToolbox.process_func_tool(name, args)
@@ -453,22 +452,15 @@ if __name__ == "__main__":
     async def main():
         Logger.info("---Start Test---")
         
-        with open("available_models.txt", "w") as f:
-            print("All available models:", file=f)
-            for m in genai.list_models():
-                if 'generateContent' in m.supported_generation_methods:
-                    print(m.name, file=f)
-                #print(m.__class__.__name__) # Model
-        
-        Logger.info("--Start Init--")
+        #Logger.info("--Start Init--")
         
         test_user_name = "Test User"
         
         #response = await GeminiAI.get_response("test_user", "Hi there!")
-        response = GeminiAI.get_streaming_response(test_user_name, "Hi there!")
+        #response = GeminiAI.get_streaming_response(test_user_name, "Hi there!")
         #Logger.info("Got response:")
-        await print_response(response)
-        Logger.info("--End Init--")
+        #await print_response(response)
+        #Logger.info("--End Init--")
         try:
             while True:
                 message = input(">> ")

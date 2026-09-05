@@ -10,9 +10,6 @@ from src.utils import Logger
 # Helper
 from src.utils import helper
 
-# View
-from src.interface import CodeEnterView
-
 import random
 import asyncio
 

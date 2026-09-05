@@ -11,7 +11,7 @@ from src.utils import Logger
 from src.utils import helper
 
 # View
-from src.interface import CodeEnterView
+from src.interface import CodeEnterView, GuildCodeEnterView
 
 import random
 import asyncio
@@ -63,7 +63,7 @@ class CodeEnterCog(commands.Cog):
         # Wait for code
         timeout = 60
         Logger.info("[SERVER INVITE] Sending view...")
-        code_enter_view = CodeEnterView(code, inviter, guild, timeout=timeout)
+        code_enter_view = GuildCodeEnterView(code, inviter, guild, timeout=timeout)
         await code_enter_view.send(f"Enter the code I messaged you here in `{timeout}` seconds:")
         Logger.info("[SERVER INVITE] View sent!")
         #await asyncio.sleep(60)
@@ -106,7 +106,7 @@ class CodeEnterCog(commands.Cog):
         
         # Wait for code
         Logger.info("Sending view...")
-        code_enter_view = CodeEnterView(code, inviter, guild, ctx.channel, timeout=60)
+        code_enter_view = GuildCodeEnterView(code, inviter, guild, ctx.channel, timeout=60)
         #time = ctx.interaction.created_at.strftime("%M:%S")
         #await ctx.send(f"Submitted time: {time}")
         await code_enter_view.send("Enter the code I messaged you here:")

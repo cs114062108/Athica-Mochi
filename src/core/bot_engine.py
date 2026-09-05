@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import discord
 from discord.ext import commands
+
 import os
 from typing import override
+import asyncio
 
 """
 For resource_manager to get bot's emojis, stickers, sounds
@@ -64,6 +66,7 @@ class BotEngine(commands.Bot):
         # For resource_manager to get bot's emojis, stickers, sounds
         resource_manager.pass_bot(self)
         GeminiAI.pass_bot(self)
+        monster_manager.pass_bot(self)
         await family_manager.pass_bot(self)
     
     async def setup_hook(self):
@@ -85,7 +88,6 @@ class BotEngine(commands.Bot):
             except Exception as e:
                 Logger.warning(f"Error loading '{extension}' cog: {e}")
         Logger.info(f"Loaded {count}/{len(self.initial_extensions)} cog files")
-        
     
     async def on_ready(self):
         """After the bot has connected to Discord"""
@@ -214,6 +216,11 @@ class BotEngine(commands.Bot):
             Logger.warning("Failed, owner not found")
         return message
 
+    async def report_to_owner(self, issue_text: str):
+        """Report an issue in format to the owner"""
+        output_text = f"```\n{issue_text}\n```"
+        await self.send_to_owner(output_text)
+
     @override
     async def is_owner(self, user: discord.User):
         is_bot_owner = await super().is_owner(user)
@@ -224,7 +231,9 @@ class BotEngine(commands.Bot):
             if self.owner:
                 Logger.info("Found owner!")
                 Logger.info("Send to owner!")
-                await self.owner.send(f"Greeting, my owner {self.owner.display_name}!")
+                msg_text = f"Greetings, my owner {self.owner.display_name}!"
+                await self.send_to_owner(msg_text)
+                await self.report_to_owner(msg_text)
 
         return is_bot_owner
       
@@ -293,3 +302,58 @@ class BotEngine(commands.Bot):
         else:
             Logger.warning(type(error))
             Logger.warning(str(error))
+
+    # Set default role color
+    async def set_default_role_color(self, guild: discord.Guild, interaction: discord.Interaction | None = None):
+        # Get the bot's own member object in this specific server
+        me = guild.me
+        
+        # Find the "Integrated Role" 
+        # This is the role that shares the bot's name and is managed by the bot
+        for role in guild.roles:
+            if role.managed and role.name == me.name:
+                try:
+                    # Set the color (e.g., Blurple or a custom Hex)
+                    await role.edit(colour=discord.Color.from_str("#BF75DF"), reason="Auto-color on join")
+                    Logger.info(f"Successfully colored my role in {guild.name}")
+                    if interaction:
+                        await interaction.followup.send(f"Successfully colored my role in {guild.name}")
+                except discord.Forbidden:
+                    Logger.info(f"I don't have permission to edit my role in {guild.name}")
+                    if interaction:
+                        await interaction.followup.send(f"I don't have permission to edit my role in {guild.name}")
+                break
+        else:
+            Logger.info(f"I did not found my role in {guild.name}")
+            if interaction:
+                await interaction.followup.send(f"I did not found my role in {guild.name}")
+
+    # Start the bot with retry
+    async def start_with_retry(self, token: str):
+        """
+        Startup function with a retry mechanism to handle "429 Too Many Requests" errors.
+        """
+        retry_count = 0
+        max_retries = 5
+        backoff = [10, 30, 60, 120, 300] # seconds
+
+        while retry_count < max_retries:
+            try:
+                await self.start(token)
+                break
+            except discord.errors.HTTPException as e:
+                if e.status == 429:
+                    wait_time = backoff[min(retry_count, len(backoff)-1)]
+                    Logger.warning(f"⚠️ Hit Discord rate limit (429). Try changing the region or wait {wait_time} seconds before retrying...")
+                    try:
+                        retry_after = e.response.headers.get("Retry-After")
+                        retry_after = int(retry_after)
+                        Logger.warning(f"Discord recommended wait time (seconds): {retry_after}")
+                        await asyncio.sleep(retry_after)
+                    except Exception as e:
+                        Logger.warning("Some error happend, failed to wait for recommended seconds")
+                    await asyncio.sleep(wait_time)
+                    retry_count += 1
+                else:
+                    Logger.warning("Some other http exception")
+    

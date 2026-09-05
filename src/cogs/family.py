@@ -41,7 +41,7 @@ class FamilyCog(commands.Cog):
         # Not another bot
         if message.author.bot:
             return
-
+        
         in_dm = not message.guild
         in_agent_channel = family_manager.message_in_agent_channel(message)
         not_prefix = not message.content.startswith('!')

@@ -51,6 +51,7 @@ class Toolbox(ExtensionEngine):
         self.tools_dict = {}
         for tool in self.tools:
             self.tools_dict[tool.__name__] = tool
+        Logger.info(f"Found {len(self.tools)} tools: {self.tools_dict.keys()}")
     
     def pass_bot(self, bot: BotEngine):
         """Pass the bot to Gemini Toolbox"""

@@ -105,4 +105,11 @@
              Gemini, Family: Move DM call gemini AI agent and grocery app commands from Gemini to Family
              Toolbox, FamilyManager: move grocery record from GeminiToolbox to family_manager
 
+[2026/09/05] MonsterCog: try fix wild monster spawning, remove the suspicious 
+             MonsterCog: move some helper functions to monster_manager
+             mainbot, loader: flask app load template HTMLs
+             mainbot, bot_engine: move some functions to BotEngine
+             code_enter_ui, CodeEnterCog: GuildCodeEnterView inherited from CodeEnterView
+             family_tools: added another tool for the AI Agent to read all the items stored
+
              abcdefghijklmnopqrstuvwxyz

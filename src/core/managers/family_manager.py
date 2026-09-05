@@ -5,9 +5,12 @@ from collections import defaultdict
 
 import discord
 from discord import Interaction
-
-from discord.ext.commands import Bot
 from discord.app_commands import AppCommand
+
+# Bot
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from src.core.bot_engine import BotEngine
 
 # API
 from src.data.api import *
@@ -54,9 +57,9 @@ class FamilyManager():
             key = row["guild_id"]
             val = row["channel_id"]
             self.agent_channel_id_map[key] = val
-        Logger.info(f"target_channel_id_map = {self.agent_channel_id_map}")
+        Logger.info(f"agent_channel_id_map = {self.agent_channel_id_map}")
     
-    async def pass_bot(self, bot: Bot):
+    async def pass_bot(self, bot: BotEngine):
         """Pass the bot to family_manager"""
         self.bot = bot
         if self.bot is not None:
