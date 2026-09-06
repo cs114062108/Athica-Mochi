@@ -1,5 +1,5 @@
 from __future__ import annotations
-from typing import Optional, Any
+from typing import Optional, Any, TYPE_CHECKING, TypeVar, Generic, Callable
 import types
 
 import sys
@@ -9,13 +9,23 @@ import importlib.machinery
 
 from src.mymodule import errors
 
-class ExtensionEngine:
-    __extensions: dict[str, object]
-    tools: list
+if TYPE_CHECKING:
+    from discord.ext.commands import bot
+
+TOOL_T = TypeVar('TOOL_T')
+
+class ExtensionEngine(Generic[TOOL_T]):
+    """
+    Base class that load in extensions with tools in it
+    """
+    __extensions: dict[str, types.ModuleType]
+    tools: list[TOOL_T]
+    tools_dict: dict[str, TOOL_T]
 
     def __init__(self):
         self.__extensions = {}
         self.tools = []
+        self.tools_dict = {}
     
     def _resolve_name(self, name: str, package: Optional[str]) -> str:
         try:
@@ -43,6 +53,8 @@ class ExtensionEngine:
         try:
             #setup(self)
             self.tools.extend(tools)
+            for tool in tools:
+                self.tools_dict[tool.__name__] = tool
         except Exception as e:
             del sys.modules[key]
             raise errors.ExtensionFailed(key, e) from e
@@ -84,4 +96,27 @@ class ExtensionEngine:
             raise errors.ExtensionNotFound(name)
         
         self._load_from_module_spec(spec, name)
+
+
+if __name__ == "__main__":
+    import os
+
+    engine: ExtensionEngine[Callable[[str, int, float], dict]] = ExtensionEngine()
+
+    initial_extensions = []
+    for filename in os.listdir("./src/tools"):
+        if filename.endswith(".py"):
+            initial_extensions.append("src.tools." + filename[:-3])
+    print(f"Toolbox initial_extensions = {initial_extensions}")
     
+    print(f"Loading {len(initial_extensions)} tool files")
+    count = 0
+    for extension in initial_extensions:
+        try:
+            print(f"Loading tool extention: {extension}")
+            engine.load_extension(extension)
+            count += 1
+        except Exception as e:
+            print(f"Error loading '{extension}' tool: {e}")
+    print(f"Loaded {count}/{len(initial_extensions)} tool files")
+    print(f"Found {len(engine.tools)} tools: {engine.tools_dict.keys()}")

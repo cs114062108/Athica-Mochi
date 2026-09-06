@@ -3,17 +3,32 @@ import json, os
 from src.utils import loader
 from src.utils import Logger, Monster, Item
 
+from src.data.api import IS_CLOUD
+
 class Info:
     _monsters_data: list[Monster]
     _items_data: list[Item]
     _bad_words: list[str]
     _badword_replace: str
+    # Gemini model names
+    gemini_model_names: list[str]
     
-    def __init__(self, monsters_data: list[Monster] | None = None, items_data: list[Item] | None = None, badword_replace: str = "", bad_words: list[str] | None = None):
+    def __init__(self, monsters_data: list[Monster] | None = None, 
+                 items_data: list[Item] | None = None, 
+                 badword_replace: str = "", bad_words: list[str] | None = None,
+                 gemini_model_names: list[str] | None = None):
         self._monsters_data = monsters_data if monsters_data else []
         self._items_data = items_data if items_data else []
         self._bad_words = bad_words if bad_words else []
         self._badword_replace = badword_replace if badword_replace else ""
+        # Gemini model names
+        model_names = [
+            "gemini-3.7-flash",
+            "gemini-3.6-flash",
+            "gemini-3.5-flash"
+        ]
+
+        self.gemini_model_names = gemini_model_names if gemini_model_names else model_names
     
     @property
     def monsters(self) -> list[Monster]:
@@ -61,8 +76,37 @@ class Info:
         items = data.get("items") or []
         badword_replace = data.get("badword_replace") or ""
         badwords = data.get("badwords") or []
-        game_info = cls(monsters, items, badword_replace, badwords)
+
+        # Gemini model names
+        gemini_model_names = data.get("gemini_model_names") or []
+
+        game_info = cls(monsters, items, badword_replace, badwords, gemini_model_names)
+
         return game_info
+
+    def to_dict(self) -> dict[str, object]:
+        data = {}
+        # Gemini model names
+        data["gemini_model_names"] = self.gemini_model_names
+        # Monsters and Items data
+        data["monsters"] = list(self._monsters_data)
+        data["items"] = list(self._items_data)
+        # Profanity
+        data["badword_replace"] = self._badword_replace
+        data["badwords"] = list(self._bad_words)
+        return data
+
+    def save(self):
+        try:
+            path = loader.INFO_JSON_PATH
+            with open(path, "w") as f:
+                json.dump(self.to_dict(), f, indent=2)
+            Logger.info(f"Info saved to {path}")
+        except Exception as e:
+            Logger.warning(f"Failed to save info: {e}")
 
 
 BotInfo = Info.load()
+if not IS_CLOUD: 
+    Logger.info("ON LOCAL, SAVE BOTINFO")
+    BotInfo.save()

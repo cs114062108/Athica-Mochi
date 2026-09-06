@@ -111,5 +111,10 @@
              mainbot, bot_engine: move some functions to BotEngine
              code_enter_ui, CodeEnterCog: GuildCodeEnterView inherited from CodeEnterView
              family_tools: added another tool for the AI Agent to read all the items stored
+             === Git commited and pushed ===
+             family_manager: add family member and save member to spreads
+             GeminiService: use use_name to get chat session and model name instead of user_id
+             gemini, family: implied
+             === Git commited and pushed ===
 
              abcdefghijklmnopqrstuvwxyz

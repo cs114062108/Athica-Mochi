@@ -1,7 +1,7 @@
 from .logger import Logger
 from .loader import load_audio, AUDIO_ENDS, list_audio, list_audio_name
 from .helper import send_error, send_error_ctx
-from .definition import Monster, Item, Skill, Element, Effect, Trade
+from .definition import MemberData, Monster, Item, Skill, Element, Effect, Trade
 
 
 __all__ = [
@@ -12,6 +12,7 @@ __all__ = [
     "list_audio_name",
     "send_error",
     "send_error_ctx",
+    "MemberData",
     "Monster",
     "Item",
     "Skill",

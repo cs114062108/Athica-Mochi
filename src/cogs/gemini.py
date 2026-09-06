@@ -40,10 +40,11 @@ class AICog(commands.Cog):
         response_text = await GeminiAI.get_response(user, message)
         
         # Handle Discord's 2000 character limit
+        model_text = f"\n\n-# Powered by `{GeminiAI.get_user_model_name(user.name)}`"
         if len(response_text) > 2000:
-            await interaction.followup.send(response_text[:1990] + "...")
+            await interaction.followup.send(response_text[:1990] + "..." + model_text)
         else:
-            await interaction.followup.send(response_text)
+            await interaction.followup.send(response_text + model_text)
     
     @app_commands.command(name="chat_stream", description="Engage in conversation with AI (typing effect supported)")
     @app_commands.describe(prompt="What you want to say to AI", image="Optional, upload an image to AI")
@@ -75,7 +76,7 @@ class AICog(commands.Cog):
             inline=False
         )
         
-        embed.set_footer(text=f"Powered by {GeminiAI.get_user_model_name(user_id)}")
+        embed.set_footer(text=f"Powered by {GeminiAI.get_user_model_name(user.name)}")
         
         # Initial message send
         await interaction.followup.send(embed=embed)
@@ -119,7 +120,7 @@ class AICog(commands.Cog):
                 inline=False
             )
             
-            embed.set_footer(text=f"Powered by {GeminiAI.get_user_model_name(user_id)}")
+            embed.set_footer(text=f"Powered by {GeminiAI.get_user_model_name(user.name)}")
             
             # Send final version without the cursor
             await interaction.edit_original_response(embed=final_embed)

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from src.mymodule import ExtensionEngine
+
 from src.data.api import *
 from src.utils import Logger
 from src.core.services import spread_manager
@@ -40,6 +42,9 @@ def store_to_spreadsheets(name: str, content: str) -> str:
 
 
 # -- Setup --
+def setup(engine: ExtensionEngine):
+    pass
+
 tools = [
     store_to_spreadsheets
 ]

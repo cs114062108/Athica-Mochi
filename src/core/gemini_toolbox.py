@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
 ToolType = Callable[[Any], str] | Coroutine[Any, Any, str]
 
-class Toolbox(ExtensionEngine):
+class Toolbox(ExtensionEngine[ToolType]):
     # -- Tools --
     initial_extensions: list[str]
     tools: list[ToolType]
@@ -28,14 +28,13 @@ class Toolbox(ExtensionEngine):
     def __init__(self, tools: list[ToolType] = []):
         super().__init__()
         
+        self.tools = tools
         # -- Tools --
         self.initial_extensions = []
         for filename in os.listdir("./src/tools"):
             if filename.endswith(".py"):
                 self.initial_extensions.append("src.tools." + filename[:-3])
         Logger.info(f"Toolbox initial_extensions = {self.initial_extensions}")
-        
-        self.tools = tools
         
         Logger.info(f"Loading {len(self.initial_extensions)} tool files")
         count = 0
@@ -47,10 +46,6 @@ class Toolbox(ExtensionEngine):
             except Exception as e:
                 Logger.warning(f"Error loading '{extension}' tool: {e}")
         Logger.info(f"Loaded {count}/{len(self.initial_extensions)} tool files")
-        
-        self.tools_dict = {}
-        for tool in self.tools:
-            self.tools_dict[tool.__name__] = tool
         Logger.info(f"Found {len(self.tools)} tools: {self.tools_dict.keys()}")
     
     def pass_bot(self, bot: BotEngine):

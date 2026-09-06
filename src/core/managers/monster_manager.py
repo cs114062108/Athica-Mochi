@@ -10,6 +10,11 @@ from discord import Interaction
 from discord.ext.commands import Bot
 from discord.app_commands import AppCommand
 
+# Bot
+from typing import TYPE_CHECKING
+if TYPE_CHECKING:
+    from src.core.bot_engine import BotEngine
+
 # API
 from src.data.api import *
 # Load
@@ -29,6 +34,9 @@ from src.core.managers import SpreadManager
 class MonsterManager():
     spread_manager: SpreadManager
     spreadsheet_name: str | None
+
+    # Bot
+    bot: BotEngine | None
     
     # Target Channel IDs
     target_channel_id_map: dict[str, str]
@@ -37,6 +45,9 @@ class MonsterManager():
         self.spread_manager = spread_manager
         # Please ensure that the correct spreadsheet name is entered in the environmental variables or here.
         self.spreadsheet_name = MONSTER_SPREADSHEET_NAME
+
+        # Bot
+        self.bot = None
         
         # -- Target Channel IDs --
         self.target_channel_id_map = {}
@@ -52,14 +63,17 @@ class MonsterManager():
             self.target_channel_id_map[key] = val
         Logger.info(f"target_channel_id_map = {self.target_channel_id_map}")
 
-    async def pass_bot(self, bot: Bot):
-        """Pass the bot to family_manager"""
+    def pass_bot(self, bot: BotEngine):
+        """Pass the bot to monster_manager"""
         self.bot = bot
         if self.bot is not None:
-            Logger.info(f"Bot {self.bot.__class__.__name__} passed to family_manager")
-            #self.bot.get_user()
+            Logger.info(f"Bot {self.bot.__class__.__name__} passed to monster_manager")
         else:
             Logger.warning("Error passing bot")
+
+    async def report_to_owner(self, issue_text: str):
+        if self.bot:
+            await self.bot.report_to_owner(issue_text)
     
     def get_monster_by_index(self, index: int, wild: bool) -> Monster:
         monster = BotInfo.find_monster(index)
@@ -136,7 +150,9 @@ class MonsterManager():
         headers = [key for key in monster.keys() if key not in except_keys]
         sheet = await self.get_or_create_worksheet(worksheet_name, headers)
         if not sheet:
-            Logger.warning("Error getting sheet, can not save monster")
+            warn_msg = f"Error getting sheet [{user_name}], can not save monster"
+            Logger.warning(warn_msg)
+            await self.report_to_owner(warn_msg)
             return
         # Save
         Logger.info("Saving...")

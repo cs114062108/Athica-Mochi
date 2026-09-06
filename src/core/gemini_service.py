@@ -20,6 +20,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from src.core.bot_engine import BotEngine
 
+# Bot Info
+from src.data.info import BotInfo
+
 # Tools
 from src.core.gemini_toolbox import GeminiToolbox, ToolType
 
@@ -40,8 +43,8 @@ class GeminiService:
     instruction: str
     
     # Chat session
-    chat_sessions: dict[str, ChatSession] # {user_id: chat_session_object}
-    user_model_names: dict[str, str] # {user_id: model_name}
+    chat_sessions: dict[str, ChatSession] # {user_name: chat_session_object}
+    user_model_names: dict[str, str] # {user_name: model_name}
     user_prev_model_names: dict[str, str]
 
     # Gemini tools
@@ -67,11 +70,13 @@ class GeminiService:
         self.bot = None
 
         # Candidate models available for switching
-        self.model_names = [
+        model_names = [
             "gemini-3.7-flash",
             "gemini-3.6-flash",
             "gemini-3.5-flash"
         ]
+        
+        self.model_names = BotInfo.gemini_model_names
         
         # Tools & Instructions
         self.tools = GeminiToolbox.tools
@@ -150,8 +155,8 @@ class GeminiService:
     async def process_func_tool(self, name: str, args: dict[str, object]):
         return await GeminiToolbox.process_func_tool(name, args)
 
-    def get_user_model_name(self, user_id: str) -> str:
-        model_name = self.user_model_names.get(user_id, "Nothing")
+    def get_user_model_name(self, user_name: str) -> str:
+        model_name = self.user_model_names.get(user_name, "Nothing")
         return model_name
     
     def get_chat_session(self, user: User | Member | str) -> ChatSession:
@@ -173,43 +178,45 @@ class GeminiService:
         if hasattr(user, "id"):
             # Initialize or retrieve the chat session for this specific user
             user_id = str(user.id)
-            user_name = str(user.display_name)
+            user_name = str(user.name)
+            user_display_name = str(user.display_name)
         else:
             user_id = str(user)
             user_name = str(user)
+            user_display_name = user_name
 
         # Get the model name to use
-        model_name_to_use = self.user_model_names.get(user_id, self.model_name)
+        model_name_to_use = self.user_model_names.get(user_name, self.model_name)
 
         # Case 1: Session does not exist yet -> create brand new chat
-        if user_id not in self.chat_sessions:
-            Logger.info(f"Created new session for user {user_id} using model [{model_name_to_use}]")
+        if user_name not in self.chat_sessions:
+            Logger.info(f"Created new session for user {user_name} using model [{model_name_to_use}]")
             model_inst = self.get_model_instance(model_name_to_use)
-            self.user_model_names[user_id] = model_name_to_use
-            self.user_prev_model_names[user_id] = model_name_to_use
+            self.user_model_names[user_name] = model_name_to_use
+            self.user_prev_model_names[user_name] = model_name_to_use
             # You can add a system instruction here if needed via 'history' or model init
-            self.chat_sessions[user_id] = model_inst.start_chat(
+            self.chat_sessions[user_name] = model_inst.start_chat(
                 history=[
-                    {"role": "user", "parts": [f"Hello, you can call me {user_name}."]},
-                    {"role": "model", "parts": [f"Greetings, {user_name}! How can I assist you today?"]}
+                    {"role": "user", "parts": [f"Hello, you can call me {user_display_name}."]},
+                    {"role": "model", "parts": [f"Greetings, {user_display_name}! How can I assist you today?"]}
                 ]
             )
 
         # Case 2: Session exists, but model switch requested
-        prev_model_name = self.user_prev_model_names.get(user_id, self.model_name)
+        prev_model_name = self.user_prev_model_names.get(user_name, self.model_name)
         if model_name_to_use != prev_model_name:
-            Logger.info(f"Switching user {user_id} model from [{prev_model_name}] to [{model_name_to_use}]")
+            Logger.info(f"Switching user {user_name} model from [{prev_model_name}] to [{model_name_to_use}]")
 
             # Extract existing history from old session
-            old_history = self.chat_sessions[user_id].history
+            old_history = self.chat_sessions[user_name].history
             
             # Instantiate new model and pass old history
             new_model_inst = self.get_model_instance(model_name_to_use)
-            self.chat_sessions[user_id] = new_model_inst.start_chat(history=old_history)
-            self.user_model_names[user_id] = model_name_to_use
-            self.user_prev_model_names[user_id] = model_name_to_use
+            self.chat_sessions[user_name] = new_model_inst.start_chat(history=old_history)
+            self.user_model_names[user_name] = model_name_to_use
+            self.user_prev_model_names[user_name] = model_name_to_use
         
-        return self.chat_sessions[user_id]
+        return self.chat_sessions[user_name]
 
     async def rate_limit_switch_global_model(self):
         prev_model_name = self.model_name
@@ -225,7 +232,7 @@ class GeminiService:
         Logger.info(log_msg)
         await self.report_to_owner(log_msg)
 
-    def switch_user_model(self, user_id: str, new_model_name: str) -> bool:
+    def switch_user_model(self, user_name: str, new_model_name: str) -> bool:
         """
         Explicitly switch a specific user's active model without wiping their history.
         """
@@ -233,8 +240,8 @@ class GeminiService:
             Logger.warning(f"Invalid model name requested: {new_model_name}")
             return False
 
-        #self.get_chat_session(user_id, target_model=new_model_name)
-        self.user_model_names[user_id] = new_model_name
+        #self.get_chat_session(user_name, target_model=new_model_name)
+        self.user_model_names[user_name] = new_model_name
         return True
 
     def set_global_model(self, new_model_name: str) -> bool:
@@ -402,7 +409,7 @@ class GeminiService:
             
             # Check for common status codes in the error string
             if "404" in error_msg:
-                log_msg = f"❌ Model not found (404). Please verify the model name '{self.model.model_name}'."
+                log_msg = f"❌ Model not found (404). Please verify the model name '{self.model_name}'."
                 Logger.warning(log_msg)
                 yield log_msg
             elif "429" in error_msg:
@@ -420,11 +427,11 @@ class GeminiService:
                 await self.report_to_owner(log_msg)
                 yield f"❌ Error when getting streaming response from Gemini AI."
     
-    def clear_session(self, user_id: str):
+    def clear_session(self, user_name: str):
         """Reset the conversation history for a specific user."""
-        if user_id in self.chat_sessions:
-            del self.chat_sessions[user_id]
-            Logger.info(f"Chat session cleared for user: {user_id}")
+        if user_name in self.chat_sessions:
+            del self.chat_sessions[user_name]
+            Logger.info(f"Chat session cleared for user: {user_name}")
 
 # Create a singleton instance
 Logger.info(f"__name__ = {__name__}") # src.core.gemini_service

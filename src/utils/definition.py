@@ -3,7 +3,15 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import overload, TypedDict, Protocol, Callable
 
-# For battle
+# --- For family member ---
+class MemberData(TypedDict):
+    id: int
+    name: int
+    role: int
+    display_name: int
+    joined_time: str
+
+# --- For battle ---
 class Skill(TypedDict):
     anim: int # for skill_index
     name: str

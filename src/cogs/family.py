@@ -16,6 +16,7 @@ from src.core.gemini_toolbox import GeminiToolbox
 
 # Family
 from src.core.services import spread_manager, family_manager
+from src.utils import MemberData
 
 # API
 from src.data.api import *
@@ -41,13 +42,17 @@ class FamilyCog(commands.Cog):
         # Not another bot
         if message.author.bot:
             return
-        
+
         in_dm = not message.guild
         in_agent_channel = family_manager.message_in_agent_channel(message)
+        is_member = family_manager.check_member(message.author) or await self.bot.is_owner(message.author)
         not_prefix = not message.content.startswith('!')
         condition = (in_dm or in_agent_channel) and not_prefix
         if condition:
-            await self.call_chat(message)
+            if is_member:
+                await self.call_chat(message)
+            elif in_agent_channel:
+                await message.reply("Sorry, you are not an member of the family or my owner!")
 
     # -- Helpers --
     async def call_chat(self, message: discord.Message):
@@ -57,13 +62,46 @@ class FamilyCog(commands.Cog):
         
         user = message.author
         prompt = message.content
-        user_id = str(user.id)
         async with message.channel.typing():
             response_text = await GeminiAI.get_response(user, prompt)
-            response_text += f"\n\n-# Powered by `{GeminiAI.get_user_model_name(user_id)}`"
+            response_text += f"\n\n-# Powered by `{GeminiAI.get_user_model_name(user.name)}`"
             await message.reply(response_text)
     
     # --- App commands --
+    @app_commands.command(name="add_family_member", description="Add a user to the family members")
+    @app_commands.describe(user="The user you want to add as a family member", role="The role name of the family member")
+    @helper.maybe_guilds
+    async def add_family_member(self, interaction: discord.Interaction, user: discord.User, role: str):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer()
+
+        # Check bot
+        if user.bot:
+            await interaction.followup.send(f"{user.mention} is a bot. You cannot add a bot as a family member!")
+            return
+        
+        # Check if inviter is member or owner
+        inviter = interaction.user
+        is_member = await self.bot.is_owner(inviter) or family_manager.check_member(inviter)
+        if not is_member:
+            await interaction.followup.send(f"{inviter.mention} You has to be a family member or my owner to add other members!")
+            return
+
+        user_is_member = family_manager.check_member(user)
+        if user_is_member:
+            await interaction.followup.send(f"{user.mention} is already a family member!")
+            return
+
+        # Prepare member data
+        member_dat = await family_manager.add_member(interaction, user, role)
+
+        output_text = f"{user.mention} "
+        output_text += f"is added as the family member **{role}**:\n"
+        member_dat_text = json.dumps(member_dat, indent=2, ensure_ascii=False)
+        output_text += f"```\n{member_dat_text}\n```"
+
+        await interaction.followup.send(output_text)
+
     @app_commands.command(name="set_agent_target_channel", description="Set a channel for the AI agent in your guild")
     @helper.maybe_guilds
     @app_commands.guild_only()
@@ -106,9 +144,11 @@ class FamilyCog(commands.Cog):
     async def check_groceries(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=(interaction.guild is not None))
 
-        # Check owner
-        if not (await self.bot.is_owner(interaction.user)):
-            await interaction.followup.send("No, you are not my owner!")
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
             return
 
         groceries_dict = family_manager.items_dict
@@ -122,9 +162,11 @@ class FamilyCog(commands.Cog):
     async def add_groceries(self, interaction: discord.Interaction, item_name: str, amout: int):
         await interaction.response.defer(ephemeral=(interaction.guild is not None))
 
-        # Check owner
-        if not (await self.bot.is_owner(interaction.user)):
-            await interaction.followup.send("No, you are not my owner!")
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
             return
 
         succeed, final_amout = family_manager.add_or_use_item(item_name, amout)

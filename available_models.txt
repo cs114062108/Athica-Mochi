@@ -28,10 +28,11 @@ models/gemini-omni-1.1-flash
 models/gemini-3.5-transcribe
 models/gemini-3.6-flash
 models/gemini-3.7-flash
+models/gemini-3.8-flash
 models/lyria-3-clip-preview
 models/lyria-3-pro-preview
+models/lyria-3.5
 models/gemini-3.1-flash-tts-preview
-models/gemini-robotics-er-1.6-preview
 models/gemini-robotics-er-2-preview
 models/gemini-2.5-computer-use-preview-10-2025
 models/antigravity-preview-05-2026

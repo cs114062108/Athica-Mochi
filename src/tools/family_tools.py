@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from src.mymodule import ExtensionEngine
+
 import json
 
 from src.data.api import *
@@ -28,12 +30,12 @@ def record_groceries(item_name: str, amount: int) -> str:
     """Call this tool when the user want to record the amount of an item or grocery.
     Given that items may be added by other members or by manually,
     you'd better call `read_all_groceries` to confirm the items recorded recently, 
-    so you don't append a second item that means the same thing,
+    so you don't append a second item that means the same thing.
     
     You don't need to call this tool if the amount the add or use is zero.
-
+    
     Args:
-        item_name (str): The name of the grocery or item
+        item_name (str): The name of the grocery or item, prefer English over Mandarin
         amout (int): The amout of the grocery or item, it can be a negative number, but it must be an integer
 
     Returns:
@@ -53,7 +55,11 @@ def record_groceries(item_name: str, amount: int) -> str:
     Logger.info(f"[Dummy Tool] {result}")
     return result
 
+
 # -- Setup --
+def setup(engine: ExtensionEngine):
+    pass
+
 tools = [
     read_all_groceries,
     record_groceries
