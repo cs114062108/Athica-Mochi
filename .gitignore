@@ -280,3 +280,6 @@ test.out
 arg_test.py
 async_ex.py
 flask_test.py
+
+# Gemini Chat History Exampler JSONs
+history_ex_jsons/

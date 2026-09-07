@@ -196,6 +196,7 @@ async def check_load_error(ctx: commands.Context, error: commands.CommandError):
 NOTE Discord: When started running slash commands, the bot must send a message by default in the chat by 3 seconds
 """
 @bot.tree.command(name="say_main_hello", description="Say main hello to the world! {main}", guilds=GUILDS)
+@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def say_main(interaction: discord.Interaction):
     await interaction.response.send_message("Hello world by main slash command!")
 
@@ -226,25 +227,39 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
         msg_str = f"You need the following permissions: {error.missing_permissions}"
         await send_error(interaction, msg_str)
         Logger.info(msg_str)
+        return
     elif isinstance(error, app_commands.CommandOnCooldown):
         msg_str = f"Slow down! Try again in {error.retry_after:.2f}s."
         await send_error(interaction, msg_str)
         Logger.info(msg_str)
-    elif isinstance(error, app_commands.CommandInvokeError):
-        msg_str = "CommandInvokeError"
-        await send_error(interaction, msg_str)
-        Logger.info(msg_str)
-        Logger.info(error)
+        return
     elif isinstance(error, helper.BotNotInGuildError):
         await send_error(interaction, error)
         Logger.warning(type(error))
         Logger.warning(error)
+        Logger.info("BotNotInGuildError Handled!")
+        return
+    elif isinstance(error, app_commands.CommandInvokeError):
+        msg_str = "CommandInvokeError, please report to the owner"
+        await send_error(interaction, msg_str)
+        Logger.info(msg_str)
+        Logger.info(error)
+        
+        report_msg = msg_str + ":\n"
+        report_msg += str(error)
+        await bot.report_to_owner(report_msg)
     else:
         # Log the error so you can see what went wrong in the console
-        Logger.warning("Unhandled Slash Command Error:")
-        Logger.warning(type(error))
+        msg_str = "Unhandled Slash Command Error:"
+        Logger.warning(msg_str)
+        Logger.warning(error.__class__.__name__)
         Logger.warning(str(error))
-        await send_error(interaction, "An unexpected error occurred.")
+        await send_error(interaction, "An unexpected error occurred, please report to the owner!!")
+        
+        report_msg = msg_str + "\n"
+        report_msg += error.__class__.__name__ + "\n"
+        report_msg += str(error)
+        await bot.report_to_owner(report_msg)
         return
     Logger.info("Slash command error handled")
 

@@ -76,8 +76,6 @@ class MonsterCog(commands.Cog):
             Logger.info(f"Guild {guild_id} doesn't have monster target channel, ignore it")
             return
         self.guilds_message_count[guild_id] = self.guilds_message_count.get(guild_id, 0) + 1
-        output = json.dumps(self.guilds_message_count, indent=2, ensure_ascii=False)
-        print(output)
         
     @commands.Cog.listener()
     async def on_message(self, message: discord.Message):
@@ -109,11 +107,10 @@ class MonsterCog(commands.Cog):
                 return
         
         self.guilds_message_count[guild_id] = self.guilds_message_count.get(guild_id, 0) + 1
-        output = json.dumps(self.guilds_message_count, indent=2, ensure_ascii=False)
-        print(output)
     
     # --- Slash Commands ---
     @app_commands.command(name="monster_guilds_message_count_map", description="View monster guilds message count map (developer only) [monster]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def view_monster_guilds_message_count_map(self, interaction: discord.Interaction):
         # Check owner
@@ -193,6 +190,7 @@ class MonsterCog(commands.Cog):
             await interaction.followup.send(f"Error sending image or summoning monster")  
     
     @app_commands.command(name="read_monsters_info", description="Read all your monsters info [monster]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def read_monsters_info(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
@@ -245,6 +243,7 @@ class MonsterCog(commands.Cog):
         await interaction.followup.send(embed=embed)
     
     @app_commands.command(name="monsters_completion", description="Check out your monsters completion [monster]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def monsters_completion(self, interaction: discord.Interaction):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)

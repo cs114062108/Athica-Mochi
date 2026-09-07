@@ -23,6 +23,7 @@ class UIcog(commands.Cog):
         
     # --- Slash Commands ---
     @app_commands.command(name="submission_button", description="BUTTonS test [UI]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def submit_buttons(self, interaction: Interaction):
         view = SubmissionButtonsView(interaction, timeout=60)
@@ -47,6 +48,7 @@ class UIcog(commands.Cog):
             await interaction.followup.send("Yayy you still submitted")
     
     @app_commands.command(name="submission_dropdown", description="Dropdown Test [UI]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def submit_dropdown(self, interaction: Interaction):
         view = SubmissionDropdownView(interaction, timeout=60)
@@ -54,6 +56,7 @@ class UIcog(commands.Cog):
         #await view.send("Do you want to submit:")
     
     @app_commands.command(name="arrays_button", description="Buttons based on array test [UI]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def array_buttons(self, interaction: Interaction, array_text: str):
         array = array_text.split()
@@ -62,6 +65,7 @@ class UIcog(commands.Cog):
         #await view.send(f"You have {min(len(array), 25-1)} options:")
     
     @app_commands.command(name="page_arrays_button", description="Paginator buttons based on array test [UI]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def page_array_buttons(self, interaction: Interaction, array_text: str):
         array = array_text.split()
@@ -70,6 +74,7 @@ class UIcog(commands.Cog):
     
     @app_commands.command(name="url_button_test", description="Url button! [UI]")
     @app_commands.describe(content="message_content", label="The button label", url="A custom url")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def url_button(self, interaction: discord.Interaction, content: Optional[str] = None, label: Optional[str] = None, url: Optional[str] = None):
         view = UrlButtonView(interaction, label=label, url=url, timeout=None)
@@ -78,6 +83,7 @@ class UIcog(commands.Cog):
         await interaction.response.send_message(msg_content, view=view)
     
     @app_commands.command(name="embed_test", description="Embed demo! [UI]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def embed_test(self, interaction: discord.Interaction):
         user = interaction.user

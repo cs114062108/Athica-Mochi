@@ -113,6 +113,7 @@ class Roles(commands.Cog):
     # --- Slash Commands and events and fucntions for colour reaction role ---
     # -- Slash command --
     @app_commands.command(name="colour_role_msg_map", description="Create a message that lets users pick a colour role (developer only) [roles]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def colour_role_msg_map(self, interaction: discord.Interaction):
         # Check owner

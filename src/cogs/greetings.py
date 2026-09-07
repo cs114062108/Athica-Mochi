@@ -54,12 +54,14 @@ class Greetings(commands.Cog):
     
     # --- Slash Commands ---
     @app_commands.command(name="hello", description="Say hello to the world! [greetings]")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def say_hello(self, interaction: discord.Interaction):
         await interaction.response.send_message("Hello world by a slash command from a cog!")
 
     @app_commands.command(name="send_text", description="Send some text! [greetings]")
     @app_commands.describe(text="Text to show")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def send_text(self, interaction: discord.Interaction, text: str):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)

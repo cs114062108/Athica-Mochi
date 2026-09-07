@@ -178,10 +178,15 @@ class FamilyManager():
 
         return member_dat
 
-    def get_member_data_by_id(self, id: str) -> MemberData | None:
+    def get_member_data_by_id(self, id: int) -> MemberData | None:
+        """
         for member_dat in self.family_member_datas:
             if member_dat["id"] == id:
                 return member_dat.copy()
+        """
+        if id in self.family_member_data_map:
+            member_dat = self.family_member_data_map[id]
+            return member_dat.copy()
         return None
     
     # --- Groceries ---
@@ -214,6 +219,21 @@ class FamilyManager():
         
         guild_id = guild.id
         channel = message.channel
+        channel_id = channel.id
+        
+        agent_channel_id = self.agent_channel_id_map.get(guild_id)
+        if agent_channel_id:
+            if channel_id == agent_channel_id:
+                return True
+        return False
+    
+    def interact_in_agent_channel(self, interaction: discord.Interaction) -> bool:
+        guild = interaction.guild
+        if not guild:
+            return False
+        
+        guild_id = guild.id
+        channel = interaction.channel
         channel_id = channel.id
         
         agent_channel_id = self.agent_channel_id_map.get(guild_id)

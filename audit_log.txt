@@ -116,5 +116,12 @@
              GeminiService: use use_name to get chat session and model name instead of user_id
              gemini, family: implied
              === Git commited and pushed ===
+             [My Module] ToolCog(Generic): decorator to collect tool
+    
+[2026/09/07] [NOTE]: use @app_commands.allow_contexts(...=True) to decorate an app command so it can be use in dms
+             help, UI, roles, monster, imag, greetings, gemini, fun, family, eval: decorated some app commands
+             menu: manually assign the DM context rules for the context menus
+             GeminiService: added a method to retrieve json-formatted chat history
+             === Git commited and pushed ===
 
              abcdefghijklmnopqrstuvwxyz

@@ -124,9 +124,12 @@ class SpreadManager():
         if not self.client:
             return None
         
+        Logger.info(f"Getting worksheet '{worksheet_name}' from spread '{spreadsheet_name}'")
         spread = self.get_spreadsheet(spreadsheet_name)
         if not spread:
+            Logger.warning(f"Failed getting worksheet '{worksheet_name} from spread '{spreadsheet_name}''")
             return None
+        Logger.info(f"Got worksheet '{worksheet_name}' from spread '{spreadsheet_name}'")
 
         try:
             # Try to retrieve the worksheet named after 'name'

@@ -89,7 +89,9 @@ class FamilyCog(commands.Cog):
 
         user_is_member = family_manager.check_member(user)
         if user_is_member:
-            await interaction.followup.send(f"{user.mention} is already a family member!")
+            member_dat = family_manager.get_member_data_by_id(user.id)
+            role_name = member_dat["id"]
+            await interaction.followup.send(f"{user.mention} is already has the family member role **{role_name}**!")
             return
 
         # Prepare member data
@@ -140,9 +142,13 @@ class FamilyCog(commands.Cog):
             await interaction.response.send_message("The agent target channel of the server has not been set yet!")
     
     @app_commands.command(name="check_groceries", description="Check all the groceries the AI Agent recorded")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def check_groceries(self, interaction: discord.Interaction):
-        await interaction.response.defer(ephemeral=(interaction.guild is not None))
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
 
         # Check owner or family member
         is_owner = await self.bot.is_owner(interaction.user)
@@ -158,9 +164,13 @@ class FamilyCog(commands.Cog):
         await interaction.followup.send(output_text)
 
     @app_commands.command(name="add_groceries", description="Add or remove grocery from the list")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def add_groceries(self, interaction: discord.Interaction, item_name: str, amout: int):
-        await interaction.response.defer(ephemeral=(interaction.guild is not None))
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
 
         # Check owner or family member
         is_owner = await self.bot.is_owner(interaction.user)

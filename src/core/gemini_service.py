@@ -47,6 +47,9 @@ class GeminiService:
     user_model_names: dict[str, str] # {user_name: model_name}
     user_prev_model_names: dict[str, str]
 
+    # User display names
+    user_display_names: dict[str, str] # {user_name: user_display_name}
+    
     # Gemini tools
     tools: list[ToolType]
 
@@ -77,6 +80,9 @@ class GeminiService:
         ]
         
         self.model_names = BotInfo.gemini_model_names
+        
+        # User display names
+        self.user_display_names = {}
         
         # Tools & Instructions
         self.tools = GeminiToolbox.tools
@@ -159,6 +165,91 @@ class GeminiService:
         model_name = self.user_model_names.get(user_name, "Nothing")
         return model_name
     
+    def export_chat_history(self, user: User | Member | str) -> list[dict[str, str | list[str]]]:
+        """
+        Returns the formatted chat history of a user
+
+        Args:
+            user (User, Member, str): The user object or the name of the user
+
+        Returns:
+            dict[str, str]: The chat history data
+        """
+        # Get the user id or name
+        if isinstance(user, User) or isinstance(user, Member):
+            user_id = str(user.id)
+            user_name = user.name
+            user_display_name = user.display_name
+        else:
+            user_id = str(user)
+            user_name = str(user)
+            user_display_name = user_name
+        
+        if user_name not in self.chat_sessions:
+            chat_history = []
+            return chat_history
+        
+        chat_session = self.chat_sessions[user_name]
+        raw_history = chat_session.history
+        
+        # -- Format the chat history --
+        formatted_history = []
+        for content in raw_history:
+            role = getattr(content, "role", "unknown")
+            parts_formatted = []
+            
+            for part in content.parts:
+                part_data = {}
+                
+                # 1. Text Content
+                if hasattr(part, "text") and part.text:
+                    part_data = {"type": "text", "text": part.text}
+                
+                # 2. Tool / Function Call
+                elif hasattr(part, "function_call") and part.function_call and part.function_call.name:
+                    fc = part.function_call
+                    try:
+                        args = dict(fc.args) if fc.args else {}
+                    except Exception:
+                        args = str(fc.args)
+                    part_data = {
+                        "type": "function_call",
+                        "name": fc.name,
+                        "args": args
+                    }
+                
+                # 3. Tool / Function Response
+                elif hasattr(part, "function_response") and part.function_response and part.function_response.name:
+                    fr = part.function_response
+                    try:
+                        resp = dict(fr.response) if fr.response else {}
+                    except Exception:
+                        resp = str(fr.response)
+                    part_data = {
+                        "type": "function_response",
+                        "name": fr.name,
+                        "response": resp
+                    }
+                
+                # 4. Multimodal / Image Data
+                elif hasattr(part, "inline_data") and part.inline_data and part.inline_data.mime_type:
+                    part_data = {
+                        "type": "inline_data",
+                        "mime_type": part.inline_data.mime_type,
+                        "data": "<binary_data_omitted>"
+                    }
+                else:
+                    part_data = {"type": "other", "content": str(part)}
+                
+                parts_formatted.append(part_data)
+            
+            formatted_history.append({
+                "role": role,
+                "parts": parts_formatted
+            })
+        
+        return formatted_history
+    
     def get_chat_session(self, user: User | Member | str) -> ChatSession:
         """
         Retrieves or creates a ChatSession for a user.
@@ -175,7 +266,7 @@ class GeminiService:
 
         """
         # Get the user id or name
-        if hasattr(user, "id"):
+        if isinstance(user, User) or isinstance(user, Member):
             # Initialize or retrieve the chat session for this specific user
             user_id = str(user.id)
             user_name = str(user.name)
@@ -194,12 +285,16 @@ class GeminiService:
             model_inst = self.get_model_instance(model_name_to_use)
             self.user_model_names[user_name] = model_name_to_use
             self.user_prev_model_names[user_name] = model_name_to_use
+            
+            # Gemini remember user name
+            introduction = [
+                {"role": "user", "parts": [f"Hello, you can call me {user_display_name}."]},
+                {"role": "model", "parts": [f"Greetings, {user_display_name}! How can I assist you today?"]}
+            ]
+            
             # You can add a system instruction here if needed via 'history' or model init
             self.chat_sessions[user_name] = model_inst.start_chat(
-                history=[
-                    {"role": "user", "parts": [f"Hello, you can call me {user_display_name}."]},
-                    {"role": "model", "parts": [f"Greetings, {user_display_name}! How can I assist you today?"]}
-                ]
+                history=introduction
             )
 
         # Case 2: Session exists, but model switch requested

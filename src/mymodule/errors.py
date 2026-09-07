@@ -9,6 +9,13 @@ class MyException(Exception):
 
     pass
 
+class EngineException(MyException):
+    """Exception that's raised when an operation in the :class:`ExtensionEngine` fails.
+
+    These are usually for exceptions that happened due to user input.
+    """
+
+    pass
 
 class ExtensionError(MyException):
     """Base exception for extension related errors.
@@ -17,7 +24,7 @@ class ExtensionError(MyException):
 
     Attributes
     ------------
-    name: :class:`str`
+    name: `str`
         The extension that had an error.
     """
 

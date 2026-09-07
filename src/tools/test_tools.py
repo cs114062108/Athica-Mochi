@@ -1,11 +1,15 @@
 from __future__ import annotations
 
 from src.mymodule import ExtensionEngine
+from src.mymodule import ToolCog
 
 from src.data.api import *
 from src.utils import Logger
 from src.core.services import spread_manager
 
+cog = ToolCog("test_tool_cog")
+
+@cog.tool
 def store_to_spreadsheets(name: str, content: str) -> str:
     """Call this tool to store message to google spreadsheets.
     The function returns a message to tell it succeeds or not.
@@ -43,8 +47,9 @@ def store_to_spreadsheets(name: str, content: str) -> str:
 
 # -- Setup --
 def setup(engine: ExtensionEngine):
-    pass
+    engine.add_cog(cog)
 
-tools = [
-    store_to_spreadsheets
-]
+
+if __name__ == "__main__":
+    cog.show()
+    

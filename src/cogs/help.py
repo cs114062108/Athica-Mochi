@@ -121,6 +121,7 @@ class Help(commands.Cog):
     @app_commands.command(name="help", description="List all app commands [help]")
     @app_commands.describe(category="The category of commands")
     @app_commands.autocomplete(category=cat_autocomplete)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def help(self, interaction: discord.Interaction, category: Optional[str] = None):
         """

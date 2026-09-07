@@ -1,16 +1,20 @@
 from __future__ import annotations
 
 from src.mymodule import ExtensionEngine
+from src.mymodule import ToolCog
 
 import json
 
 from src.data.api import *
 from src.utils import Logger
-from src.core.services import spread_manager, family_manager
+from src.core.services import family_manager
 
+cog = ToolCog("family_tool_cog")
+
+@cog.tool
 def read_all_groceries() -> str:
     """Call this tool to read all the item or grocery recorded.
-    You call this tool before you record item using `record_groceries` if neccessary.
+    It is recommended to call this tool before you record item using `record_groceries` if neccessary.
 
     Args:
         This tool does not have any required arguments
@@ -26,10 +30,11 @@ def read_all_groceries() -> str:
     output_text += f"```\n{groceries_dict_text}\n```"
     return output_text
 
+@cog.tool
 def record_groceries(item_name: str, amount: int) -> str:
     """Call this tool when the user want to record the amount of an item or grocery.
     Given that items may be added by other members or by manually,
-    you'd better call `read_all_groceries` to confirm the items recorded recently, 
+    it is recommended to call `read_all_groceries` to confirm the items recorded recently, 
     so you don't append a second item that means the same thing.
     
     You don't need to call this tool if the amount the add or use is zero.
@@ -58,9 +63,8 @@ def record_groceries(item_name: str, amount: int) -> str:
 
 # -- Setup --
 def setup(engine: ExtensionEngine):
-    pass
+    engine.add_cog(cog)
 
-tools = [
-    read_all_groceries,
-    record_groceries
-]
+
+if __name__ == "__main__":
+    cog.show()

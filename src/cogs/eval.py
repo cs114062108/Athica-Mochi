@@ -30,6 +30,7 @@ class Eval(commands.Cog):
     
     # --- App commands ---
     @app_commands.command(name="eval", description="Evaluates an expression")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def eval_slash(self, interaction: discord.Interaction, expr: str):
         await interaction.response.defer()

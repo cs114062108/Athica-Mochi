@@ -7,12 +7,18 @@ from typing import Optional
 
 import json
 
+# Export file
+import io
+
 # Time counting
 import time
 
 # Gemini
 from src.core.gemini_service import GeminiAI
 from src.core.gemini_toolbox import GeminiToolbox
+
+# Save history to spreads
+from src.core.services import spread_manager, family_manager
 
 # API
 from src.data.api import *
@@ -28,7 +34,42 @@ class AICog(commands.Cog):
         self.bot = bot
 
     # --- App commands --
+    @app_commands.command(name="get_chat_history", description="Get chat history with Gemini AI")
+    @helper.maybe_guilds
+    async def get_chat_history(self, interaction: discord.Interaction, user: Optional[discord.User] = None):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+        
+        requester = interaction.user
+        is_member = family_manager.check_member(requester) or await self.bot.is_owner(requester)
+        is_checking_others = (user is not None) and (user != requester)
+        if is_checking_others and not(is_member):
+            await interaction.followup.send(f"{requester.mention}, you have to be a family member or my owner to view other's chat history!")
+            return
+        
+        target_user = user or requester
+        
+        chat_history = GeminiAI.export_chat_history(target_user)
+        chat_history = chat_history[:20]
+        chat_history_text = json.dumps(chat_history, indent=2, ensure_ascii=False)
+        file_name = f"chat_history_{target_user.display_name}.json"
+        
+        # Check size to send directly as message or export as Discord file attachment
+        if len(chat_history_text) <= 1800:
+            output_text = f"This is the chat history for {target_user.mention}:\n"
+            output_text += f"```json\n{chat_history_text}\n```"
+            await interaction.followup.send(output_text)
+        else:
+            # Buffer for file attachment
+            output_text = f"This is the chat history for {target_user.mention} (Exceeded character limit, export as attached file):"
+            file_buffer = io.BytesIO(chat_history_text.encode('utf-8'))
+            discord_file = discord.File(fp=file_buffer, filename=file_name)
+            await interaction.followup.send(output_text, file=discord_file)
+    
     @app_commands.command(name="chat", description="Chat with Gemini AI")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def chat_slash(self, interaction: discord.Interaction, message: str):
         """Command to chat with the AI"""
@@ -48,6 +89,7 @@ class AICog(commands.Cog):
     
     @app_commands.command(name="chat_stream", description="Engage in conversation with AI (typing effect supported)")
     @app_commands.describe(prompt="What you want to say to AI", image="Optional, upload an image to AI")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def chat_stream(self, interaction: discord.Interaction, prompt: str,
                           image: Optional[discord.Attachment] = None):
@@ -132,6 +174,7 @@ class AICog(commands.Cog):
             await interaction.edit_original_response(embed=error_embed)
 
     @app_commands.command(name="reset_ai", description="Reset your AI chat history")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def reset(self, interaction: discord.Interaction):
         """Command to clear session"""

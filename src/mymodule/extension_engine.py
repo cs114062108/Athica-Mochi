@@ -8,6 +8,7 @@ import importlib.util
 import importlib.machinery
 
 from src.mymodule import errors
+from src.mymodule import ToolCog
 
 if TYPE_CHECKING:
     from discord.ext.commands import bot
@@ -19,13 +20,45 @@ class ExtensionEngine(Generic[TOOL_T]):
     Base class that load in extensions with tools in it
     """
     __extensions: dict[str, types.ModuleType]
+    __cogs: dict[str, ToolCog]
     tools: list[TOOL_T]
     tools_dict: dict[str, TOOL_T]
 
     def __init__(self):
         self.__extensions = {}
+        self.__cogs = {}
         self.tools = []
         self.tools_dict = {}
+    
+    def add_cog(self, cog: ToolCog):
+        """
+        Adds a "cog" to the extension engine.
+        
+        Parameters
+        -----------
+        cog: `.ToolCog`
+            The cog to register to the bot.
+        
+        Raises
+        -------
+        TypeError
+            The cog does not inherit from :class:`.ToolCog`.
+        EngineException
+            A cog with the same name is already loaded.
+        """
+        if not isinstance(cog, ToolCog):
+            raise TypeError("cogs must derive from ToolCog")
+        
+        cog_name = cog.name
+        existing = self.__cogs.get(cog_name)
+        
+        if existing is not None:
+            raise errors.EngineException(f"ToolCog named {cog_name!r} already loaded")
+        
+        if cog.tools:
+            self.tools.extend(cog.tools)
+            for tool in cog.tools:
+                self.tools_dict[tool.__name__] = tool
     
     def _resolve_name(self, name: str, package: Optional[str]) -> str:
         try:
@@ -44,17 +77,13 @@ class ExtensionEngine(Generic[TOOL_T]):
             raise errors.ExtensionFailed(key, e) from e
         
         try:
-            #setup = getattr(lib, 'setup')
-            tools = getattr(lib, 'tools')
+            setup = getattr(lib, 'setup')
         except AttributeError:
             del sys.modules[key]
             raise errors.NoEntryPointError(key)
         
         try:
-            #setup(self)
-            self.tools.extend(tools)
-            for tool in tools:
-                self.tools_dict[tool.__name__] = tool
+            setup(self)
         except Exception as e:
             del sys.modules[key]
             raise errors.ExtensionFailed(key, e) from e

@@ -206,9 +206,10 @@ class Fun(commands.Cog):
 
     # 2. Attach it to your command
     @app_commands.command(name="eat_autocompleted", description="Choose and enter what you want to eat, autocomplete test [fun]")
-    @helper.maybe_guilds
     @app_commands.describe(food="The food you want to eat")
     @app_commands.autocomplete(food=food_autocomplete)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
     async def eat_auto(self, interaction: discord.Interaction, food: str):
         await interaction.response.send_message(f"You ate a delicious {food}!")
     

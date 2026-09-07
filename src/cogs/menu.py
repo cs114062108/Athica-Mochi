@@ -8,9 +8,8 @@ class ContextMenuCog(commands.Cog):
         
         # 1. Define the ContextMenu object during initialization
         # Note: You must use app_commands.ContextMenu instead of decorators within a category
-        
         # -- message --
-        self.msg_ctx_menu = app_commands.ContextMenu(
+        self.get_msg_id = app_commands.ContextMenu(
             name="Get message ID",
             callback=self.get_message_id_callback, # assign callback function
         )
@@ -28,15 +27,21 @@ class ContextMenuCog(commands.Cog):
             callback=self.get_user_avatar_callback
         )
         
-        # 2. Add them to the robot's command tree
-        self.bot.tree.add_command(self.msg_ctx_menu)
+        # 2. Assign the DM context rules manually
+        # -- message --
+        self.get_msg_id.allowed_contexts = app_commands.AppCommandContext(guild=True, dm_channel=True, private_channel=True)
+        # -- user --
+        self.get_user_avatar.allowed_contexts = app_commands.AppCommandContext(guild=True, dm_channel=True, private_channel=True)
+        
+        # 3. Add them to the robot's command tree
+        self.bot.tree.add_command(self.get_msg_id)
         self.bot.tree.add_command(self.user_ctx_menu)
         self.bot.tree.add_command(self.this_so_dian)
         self.bot.tree.add_command(self.get_user_avatar)
 
     # 3. Define the callback function (Note: the parameters here must correspond to the correct types)
     async def get_message_id_callback(self, interaction: discord.Interaction, message: discord.Message):
-        await interaction.response.send_message(f"The ID of this message is:`{message.id}`", ephemeral=True)
+        await interaction.response.send_message(f"The ID of this message is:`{message.id}`")
 
     async def get_joined_date_callback(self, interaction: discord.Interaction, member: discord.Member):
         joined = member.joined_at.strftime("%Y/%m/%d %H:%M:%S") if member.joined_at else "UNKNOWN"
@@ -55,7 +60,7 @@ class ContextMenuCog(commands.Cog):
     
     # 4. When Cog is removed, remember to also remove the command from the tree (optional, but recommended)
     async def cog_unload(self):
-        self.bot.tree.remove_command(self.msg_ctx_menu.name, type=self.msg_ctx_menu.type)
+        self.bot.tree.remove_command(self.get_msg_id.name, type=self.get_msg_id.type)
         self.bot.tree.remove_command(self.user_ctx_menu.name, type=self.user_ctx_menu.type)
         self.bot.tree.remove_command(self.this_so_dian, type=self.this_so_dian.type)
         self.bot.tree.remove_command(self.get_user_avatar, type=self.get_user_avatar.type)
