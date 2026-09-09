@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import random
+import asyncio
 from collections import defaultdict
 
 import discord
@@ -22,7 +23,7 @@ from src.utils import loader
 from src.utils import Logger
 
 # Member Data, Grocery items data
-from src.utils import MemberData, Grocery
+from src.utils import MemberData, Grocery, typed_dict_get_keys
 
 # Bot Info
 from src.data.info import BotInfo
@@ -65,7 +66,7 @@ class FamilyManager():
         
         # Groceries
         def get_default_grocery() -> Grocery:
-            grocery: Grocery = {"item_name": "Null", "amount": 0}
+            grocery: Grocery = {"item_name": "Null", "amount": 0, "unit": "", "last_recorded_by": ""}
             return grocery
         
         self.grocery_dict = defaultdict(get_default_grocery)
@@ -84,7 +85,17 @@ class FamilyManager():
         self.agent_channel_id_map = {}
     
     async def setup(self):
+        tasks_to_setup = [
+            self.load_in_all_agent_channel_from_spread(),     # Target Channel IDs
+            self.load_in_all_member_from_spread(),            # Member IDs
+            self.load_in_all_grocery_from_spread()            # Grocery data
+        ]
+        
+        await asyncio.gather(*tasks_to_setup)
+    
+    async def load_in_all_agent_channel_from_spread(self):
         # -- Target Channel IDs --
+        Logger.info("Loading agent channel ids from spread")
         channel_sheet = await self.get_channel_work_sheet()
         channel_rows = await self.spread_manager.sheet_get_all_records(channel_sheet)
         for row in channel_rows:
@@ -92,8 +103,10 @@ class FamilyManager():
             val = row["channel_id"]
             self.agent_channel_id_map[key] = val
         Logger.info(f"agent_channel_id_map = {self.agent_channel_id_map}")
-
+    
+    async def load_in_all_member_from_spread(self):
         # --- Member IDs ---
+        Logger.info("Loading member data from spread")
         member_sheet = await self.get_member_work_sheet()
         member_rows = await self.spread_manager.sheet_get_all_records(member_sheet)
         self.family_member_datas = member_rows
@@ -107,9 +120,18 @@ class FamilyManager():
             self.family_member_data_map[member_id] = member_dat
         Logger.info(f"Got {len(self.family_member_ids)} family member datas")
         Logger.info(f"Family member IDs: {self.family_member_ids}")
-        
+    
+    async def load_in_all_grocery_from_spread(self):
+        """Load in all grocery data from spread and pass into grocery_dict"""
         # --- Grocery data ---
-        await self.load_in_all_grocery_from_spread()
+        Logger.info("Loading grocery data from spread")
+        grocery_dats = await self.read_all_grocery_from_spread()
+        if not grocery_dats:
+            return
+        
+        for grocery_dat in grocery_dats:
+            grocery_name = grocery_dat["item_name"]
+            self.grocery_dict[grocery_name] = grocery_dat
     
     async def pass_bot(self, bot: BotEngine):
         """Pass the bot to family_manager, and get the members"""
@@ -232,18 +254,7 @@ class FamilyManager():
             return member_dat.copy()
         return None
     
-    # --- Groceries ---
-    async def load_in_all_grocery_from_spread(self):
-        """Load in all grocery data from spread and pass into grocery_dict"""
-        Logger.info("Loading grocery data from spread")
-        grocery_dats = await self.read_all_grocery_from_spread()
-        if not grocery_dats:
-            return
-        
-        for grocery_dat in grocery_dats:
-            grocery_name = grocery_dat["item_name"]
-            self.grocery_dict[grocery_name] = grocery_dat
-    
+    # --- Groceries ---    
     async def read_all_grocery_from_spread(self) -> list[Grocery]:
         """Read all grocery from spread and return the spread rows"""
         sheet = await self.get_grocery_work_sheet()
@@ -322,7 +333,7 @@ class FamilyManager():
         
         return (succeed, previous_amount)
     
-    def add_or_use_item(self, item_name: str, amount: int) -> tuple[bool, int]:
+    def add_or_use_item(self, item_name: str, amount: int, unit: str = "", user_name: str = "") -> tuple[bool, int]:
         """Add or use item, returns succeed or not and the final amount"""
         total_amount = self.grocery_dict[item_name]["amount"]
         succeed = (amount <= total_amount) or (amount >= 0)
@@ -332,13 +343,24 @@ class FamilyManager():
 
         self.grocery_dict[item_name]["amount"] += amount
         
+        # prev unit and user name
+        prev_unit = self.grocery_dict[item_name]["unit"]
+        prev_user_name = self.grocery_dict[item_name]["last_recorded_by"]
+        
+        # Set unit and user name
+        if unit:
+            self.grocery_dict[item_name]["unit"] = unit
+        if user_name:
+            self.grocery_dict[item_name]["last_recorded_by"] = user_name
+        
+        # Item name is null
         if self.grocery_dict[item_name]["item_name"] != item_name:
             self.grocery_dict[item_name]["item_name"] = item_name
         
         final_amount = self.grocery_dict[item_name]["amount"]
         
         # Grocery updated
-        updated = succeed and (amount != 0)
+        updated = succeed and (amount != 0 or unit != prev_unit or user_name != prev_user_name)
         self.grocery_updated = updated
         
         return (succeed, final_amount)
@@ -416,22 +438,22 @@ class FamilyManager():
     
     def sync_get_grocery_work_sheet(self) -> Worksheet:
         worksheet_name = "groceries-data"
-        headers = ["item_name", "amount"]
+        headers = typed_dict_get_keys(Grocery)
         return self.sync_get_or_create_worksheet(worksheet_name, headers)
     
     async def get_grocery_work_sheet(self) -> Worksheet:
         worksheet_name = "groceries-data"
-        headers = ["item_name", "amount"]
+        headers = typed_dict_get_keys(Grocery)
         return await self.get_or_create_worksheet(worksheet_name, headers)
     
     def sync_get_member_work_sheet(self) -> Worksheet:
         worksheet_name = "family-members-data"
-        headers = ["id", "name", "role", "display_name", "joined_time"]
+        headers = typed_dict_get_keys(MemberData)
         return self.sync_get_or_create_worksheet(worksheet_name, headers)
             
     async def get_member_work_sheet(self) -> Worksheet:
         worksheet_name = "family-members-data"
-        headers = ["id", "name", "role", "display_name", "joined_time"]
+        headers = typed_dict_get_keys(MemberData)
         return await self.get_or_create_worksheet(worksheet_name, headers)
         
     def sync_get_channel_work_sheet(self) -> Worksheet:

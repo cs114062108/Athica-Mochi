@@ -143,5 +143,18 @@
              test_tool: add to git
              grocery_tool: added tool 'clear_grocery_item'
              === Git commited and pushed ===
+[2026/09/09] definition: added a function to get the keys of a TypedDict class
+             bot_engine: run as a module to test the setup of services
+             family_manager: break up setup tasks and gather
+             [TODO]: Recorded grocery have 'unit' and 'last_recorded_by'
+             family_manager: add_or_use_item()
+             family: add_groceries
+             groceries_tool: read_all_groceries, read_all_groceries
+             [NOTE]: The tool for gemini can not have optional arguments
+             groceries: commented off the tool clear_grocery_item
+[2026/09/09] GeminiAI: import family_manager, get family role name in get_chat_session
+             GeminiAI: cache user display name in get_chat_session()
+             GeminiAI: get_response(), get_streaming_response() Check if the user's display name have changed before calling get_chat_session()
+             === Git commited and pushed ===
 
              abcdefghijklmnopqrstuvwxyz

@@ -15,10 +15,11 @@ from typing import AsyncGenerator, Generator, Optional, Callable, Coroutine
 
 from src.data.api import *
 from src.utils import Logger
-from src.core.services import spread_manager
+from src.core.services import spread_manager, family_manager
 
 # Chat History
 from src.utils import ChatHistoryData
+from .gemini_helper import format_chat_history_readable
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -274,30 +275,8 @@ class GeminiService:
         history = self.export_chat_history(user)
         if not history:
             return "No chat history found."
-        if max_lenth:
-            history = history[-max_lenth:]
-
-        if hasattr(user, "display_name"):
-            user_display_name = user.display_name
-        else:
-            user_display_name = str(user)
         
-        lines = [f"# Chat History Transcript for User: {user_display_name}\n"]
-        for idx, entry in enumerate(history, 1):
-            role_title = "👤 User" if entry["role"] == "user" else "🤖 Gemini AI"
-            lines.append(f"### [{idx}] {role_title}")
-            for part in entry["parts"]:
-                p_type = part.get("type")
-                if p_type == "text":
-                    lines.append(f"{part['text']}\n")
-                elif p_type == "function_call":
-                    lines.append(f"🔧 **Tool Call:** `{part['name']}` with args `{json.dumps(part['args'], ensure_ascii=False)}`\n")
-                elif p_type == "function_response":
-                    lines.append(f"⚙️ **Tool Response (`{part['name']}`):**\n```json\n{json.dumps(part['response'], indent=2, ensure_ascii=False)}\n```\n")
-                elif p_type == "inline_data":
-                    lines.append(f"🖼️ *[Attached Media: {part['mime_type']}]*\n")
-            lines.append("---")
-        return "\n".join(lines)
+        return format_chat_history_readable(history, user, max_lenth)
     
     def get_chat_session(self, user: User | Member | str) -> ChatSession:
         """
@@ -317,28 +296,42 @@ class GeminiService:
         # Get the user id or name
         if isinstance(user, User) or isinstance(user, Member):
             # Initialize or retrieve the chat session for this specific user
+            id = user.id
             user_id = str(user.id)
             user_name = str(user.name)
             user_display_name = str(user.display_name)
         else:
+            id = user
             user_id = str(user)
             user_name = str(user)
             user_display_name = user_name
 
+        # Get family member role
+        member_role = ""
+        member_dat = family_manager.get_member_data_by_id(id)
+        if member_dat:
+            member_role = member_dat["role"]
+            
+        # Cache user display name
+        self.user_display_names[user_name] = user_display_name
+        
         # Get the model name to use
         model_name_to_use = self.user_model_names.get(user_name, self.model_name)
 
         # Case 1: Session does not exist yet -> create brand new chat
         if user_name not in self.chat_sessions:
-            Logger.info(f"Created new session for user {user_name} using model [{model_name_to_use}]")
+            member_text = f" AKA {member_role}" if member_role else ""
+            Logger.info(f"Created new session for user {user_name}{member_text} using model [{model_name_to_use}]")
             model_inst = self.get_model_instance(model_name_to_use)
             self.user_model_names[user_name] = model_name_to_use
             self.user_prev_model_names[user_name] = model_name_to_use
             
-            # Gemini remember user name
+            # Gemini remember user name, and also family member role
+            member_intro = f" I also have the family member role '{member_role}'" if member_role else ""
+            member_response = f", member {member_role} of the family" if member_role else ""
             introduction = [
-                {"role": "user", "parts": [f"Hello, you can call me {user_display_name}."]},
-                {"role": "model", "parts": [f"Greetings, {user_display_name}! How can I assist you today?"]}
+                {"role": "user", "parts": [f"Hello, you can call me '{user_display_name}'.{member_intro}"]},
+                {"role": "model", "parts": [f"Greetings, {user_display_name}! How can I assist you today{member_response}?"]}
             ]
             
             # You can add a system instruction here if needed via 'history' or model init
@@ -421,6 +414,20 @@ class GeminiService:
         if not self.models:
             return "❌ AI Service is not initialized. Please check API Key."
         
+        # Check if the user's display name have changed
+        if isinstance(user, User) or isinstance(user, Member):
+            user_name = user.name
+            user_display_name = user.display_name
+        else:
+            user_name = str(user)
+            user_display_name = user_name
+        prev_display_name = self.user_display_names.get(user_name, "")
+        display_name_changed = (prev_display_name != "") and (user_display_name != prev_display_name)
+        if display_name_changed:
+            display_name_text = f"Just a reminder that I have changed my name from '{prev_display_name}' to '{user_display_name}'!\n"
+        else:
+            display_name_text = ""
+        
         try:
             # Initialize or retrieve the chat session for this specific user
             chat = self.get_chat_session(user)
@@ -431,7 +438,7 @@ class GeminiService:
             loop = asyncio.get_event_loop()
             
             # Using functools.partial to ensure arguments are passed correctly to the executor
-            send_func = functools.partial(chat.send_message, prompt)
+            send_func = functools.partial(chat.send_message, display_name_text+prompt)
             
             # Executing the synchronous SDK call without blocking the Discord heart-beat
             response = await loop.run_in_executor(None, send_func)
@@ -490,6 +497,20 @@ class GeminiService:
             yield "❌ AI Service is offline."
             return
 
+        # Check if the user's display name have changed
+        if isinstance(user, User) or isinstance(user, Member):
+            user_name = user.name
+            user_display_name = user.display_name
+        else:
+            user_name = str(user)
+            user_display_name = user_name
+        prev_display_name = self.user_display_names.get(user_name, "")
+        display_name_changed = (prev_display_name != "") and (user_display_name != prev_display_name)
+        if display_name_changed:
+            display_name_text = f"Just a reminder that I have changed my name from '{prev_display_name}' to '{user_display_name}'!\n"
+        else:
+            display_name_text = ""
+        
         # Contents to be prepared (Gemini supports mixed text and images)
         content = [prompt]
         
@@ -517,7 +538,7 @@ class GeminiService:
                 # Initialize or retrieve the chat session for this specific user
                 chat = self.get_chat_session(user)
                 chat.enable_automatic_function_calling = False
-                generate_func = functools.partial(chat.send_message, prompt, stream=True)
+                generate_func = functools.partial(chat.send_message, display_name_text+prompt, stream=True)
 
             # We use stream=True to get chunks
             # Since SDK is sync, we run the iterator in a thread-safe way
@@ -572,7 +593,7 @@ class GeminiService:
                 yield f"❌ Error when getting streaming response from Gemini AI."
     
     def clear_session(self, user_name: str):
-        """Reset the conversation history for a specific user."""
+        """Reset (delete) the conversation history for a specific user."""
         if user_name in self.chat_sessions:
             del self.chat_sessions[user_name]
             Logger.info(f"Chat session cleared for user: {user_name}")

@@ -306,9 +306,11 @@ class FamilyCog(commands.Cog):
         await interaction.followup.send(output_text)
 
     @app_commands.command(name="add_groceries", description="Add or remove grocery from the list")
+    @app_commands.describe(item_name="The name of the item", amount="The amount of the item", unit="Optional, the unit of the item")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
-    async def add_groceries(self, interaction: discord.Interaction, item_name: str, amout: int):
+    async def add_groceries(self, interaction: discord.Interaction, item_name: str, amount: int,
+                            unit: Optional[str] = None):
         in_guild = interaction.guild is not None
         is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
         ephemeral = in_guild and (not is_agent_channel)
@@ -320,10 +322,16 @@ class FamilyCog(commands.Cog):
         if not (is_owner or is_member):
             await interaction.followup.send("No, you are not a family member or my owner!")
             return
-
-        amout = float(amout) # To simulate that it is the AI Agent that added it
-        succeed, final_amout = family_manager.add_or_use_item(item_name, amout)
-        await interaction.followup.send(f"{'Succeeded' if succeed else 'Failed'}, the final amout of '{item_name}' is {final_amout}")
+        
+        update_time = str(interaction.created_at)
+        member = interaction.user
+        member_role = member.display_name
+        if is_member:
+            member_dat = family_manager.get_member_data_by_id(member.id)
+            member_role = member_dat["role"]
+        amount = float(amount) # To simulate that it is the AI Agent that added it
+        succeed, final_amount = family_manager.add_or_use_item(item_name, amount, user_name=member_role, unit=unit)
+        await interaction.followup.send(f"{'Succeeded' if succeed else 'Failed'}, the final amount of '{item_name}' is {final_amount}")
 
 
 async def setup(bot: commands.Bot):

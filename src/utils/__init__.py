@@ -2,7 +2,7 @@ from .logger import Logger
 from .loader import load_audio, AUDIO_ENDS, list_audio, list_audio_name
 from .helper import send_error, send_error_ctx
 from .definition import MemberData, Monster, Item, Skill, Element, Effect, Trade, ChatHistoryData, Grocery
-
+from .definition import typed_dict_get_keys
 
 __all__ = [
     "Logger",
@@ -12,6 +12,7 @@ __all__ = [
     "list_audio_name",
     "send_error",
     "send_error_ctx",
+    "typed_dict_get_keys",
     "Grocery",
     "ChatHistoryData",
     "MemberData",

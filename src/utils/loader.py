@@ -40,7 +40,7 @@ def load_data(path: str, is_asset: bool = True) -> dict | None:
         direct_path = ASSETS_DIR / path
     else:
         direct_path = path
-    with open(direct_path, "r") as f:
+    with open(direct_path, "r", encoding="utf-8") as f:
         data = json.load(f)
     if not data:
         Logger.warning(f"Failed to load data: {path}")

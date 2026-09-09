@@ -54,9 +54,11 @@ class BotEngine(commands.Bot):
                 self.initial_extensions.append("src.cogs." + filename[:-3]) # import cogs like module
         Logger.info(f"initial_extensions = {self.initial_extensions}")
 
-    async def setup_services(self):
+    @staticmethod
+    async def setup_services():
         """Setup other services"""
         Logger.info("Setup other services")
+        print("-------------------------------------------------------------------------------------------------------------")
         
         to_setup = [
             monster_manager.setup(), 
@@ -64,6 +66,7 @@ class BotEngine(commands.Bot):
         ]
         
         await asyncio.gather(*to_setup)
+        print("-------------------------------------------------------------------------------------------------------------")
     
     async def passes_bot(self):
         """Passes the bot instance to some other services"""
@@ -361,4 +364,10 @@ class BotEngine(commands.Bot):
                     retry_count += 1
                 else:
                     Logger.warning("Some other http exception")
+
+
+if __name__ == "__main__":
+    async def main_test():
+        await BotEngine.setup_services()
     
+    asyncio.run(main_test())

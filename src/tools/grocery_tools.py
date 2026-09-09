@@ -15,15 +15,17 @@ cog = ToolCog("grocery_tool_cog")
 def read_all_groceries() -> str:
     """Call this tool to read all the groceries recorded.
     It is recommended to call this tool before you record item using `record_groceries` if neccessary.
+    You can report the unit of an item or the last person who updated an item.
 
     Args:
         This tool does not have any required arguments
     
     Returns:
         out (str):
-        A jsonfied result to tell you all the item or groceries recorded.
+        A jsonfied result to tell you all the grocery items recorded.
+        Now you may also get the unit of an item or the last person who updated an item.
     """
-    Logger.info("[Add Grocery Tool] The Gemini AI Agent called `read_all_groceries` to confirm")
+    Logger.info("[Check Grocery Tool] The Gemini AI Agent called `read_all_groceries` to confirm")
     groceries_dict = family_manager.grocery_dict
     groceries_dict_text = json.dumps(groceries_dict, indent=2, ensure_ascii=False)
     output_text = "All groceries recorded recently:\n"
@@ -31,36 +33,46 @@ def read_all_groceries() -> str:
     return output_text
 
 @cog.tool
-def record_groceries(item_name: str, amount: int) -> str:
-    """Call this tool when the user want to record the amount of a grocery item.
+def record_groceries(item_name: str, amount: int, user_name: str, unit: str) -> str:
+    """Call this tool when the user want to record the amount to add or memove of a grocery item.
     Given that items may be added by other members or by manually,
     it is recommended to call `read_all_groceries` to confirm the items recorded recently, 
     so you don't append a second item that means the same thing.
     
-    You don't need to call this tool if the amount the add or use is zero.
-    
     Args:
         item_name (str): The name of the grocery item, prefer English over Mandarin, also prefer singular over plural
-        amout (int): The amout of the grocery item, it can be a negative number, but it must be an integer
+        amount (int): The amout of the grocery item, it can be a negative number, but it must be an integer
+        user_name (str): The name or role of the user who is making the last change to the item. If role and name both exists, prefer role over name
+        unit (Optional[str]): The unit of the item. You can pass in an empty string if there is not specific unit. Passing this argument will overide the original unit.
 
     Returns:
         out (str):
-        The function will tell you the result. Make sure to report to the user if something went wrong.
+        The function will tell you the result. 
+        Make sure to report the result to the user and alert if something went wrong.
     """
-    succeeded, final_amount = family_manager.add_or_use_item(item_name, amount)
+    prev_unit = ""
+    prev_item_dat = family_manager.grocery_dict.get(item_name)
+    if prev_item_dat:
+        prev_unit = prev_item_dat.get("unit", "")
+    
+    succeeded, final_amount = family_manager.add_or_use_item(item_name, amount, user_name=user_name, unit=unit)
     if succeeded:
         if amount >= 0:
-            result = f"You added {amount} '{item_name}' to the list!"
+            result = f"You added {amount} '{unit}' of '{item_name}' to the list!"
         else:
-            result = f"You removed {amount} '{item_name}' from the list!"
-        result += f" Now you have {final_amount} '{item_name}'!"
+            result = f"You removed {amount} '{unit}' of '{item_name}' from the list!"
+        result += f" Now you have {final_amount} '{unit}' of '{item_name}'!"
     else:
-        result = f"Sorry, you don't have {amount} '{item_name}' to remove, you only have {final_amount}!"
+        result = f"Sorry, you don't have {amount} '{unit}' of '{item_name}' to remove, you only have {final_amount} '{prev_unit}'!"
     
-    Logger.info(f"[Check Grocery Tool] {result}")
+    unit_changed = (unit != "") and unit != prev_unit
+    if unit_changed and (prev_item_dat is not None):
+        result += f" You have also changed the unit of '{item_name}' from '{prev_unit}' to '{unit}'!"
+    
+    Logger.info(f"[Add Grocery Tool] {result}")
     return result
 
-@cog.tool
+#@cog.tool # Temp commented off
 def clear_grocery_item(item_name: str) -> str:
     """Call this tool if the user wants to record that a grocery item has run out.
 
@@ -69,7 +81,8 @@ def clear_grocery_item(item_name: str) -> str:
 
     Returns:
         out (str):
-        The function will tell you the result. Make sure to report to the user if something went wrong.
+        The function will tell you the result.
+        Make sure to report the result to the user and alert if something went wrong.
     """
     succeeded, prev_amount = family_manager.clear_item(item_name)
     if succeeded:
