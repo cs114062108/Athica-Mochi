@@ -51,12 +51,11 @@ class MonsterManager():
         
         # -- Target Channel IDs --
         self.target_channel_id_map = {}
-        self.setup()
         
-    def setup(self):
+    async def setup(self):
         # -- Target Channel IDs --
-        sheet = self.sync_get_channel_work_sheet()
-        rows = sheet.get_all_records()
+        sheet = await self.get_channel_work_sheet()
+        rows = await self.spread_manager.sheet_get_all_records(sheet)
         for row in rows:
             key = row["guild_id"]
             val = row["channel_id"]

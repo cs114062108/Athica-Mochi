@@ -48,8 +48,8 @@ class CodeEnterView(AutoDisableView):
     stopped: bool
     granted: bool
     
-    def __init__(self, code: int, user: User | Member, channel: TextChannel | None = None, timeout: float | None = 60):
-        super().__init__(timeout=timeout)
+    def __init__(self, code: int, user: User | Member, channel: TextChannel | None = None, interact: Interaction | None = None, timeout: float | None = 60):
+        super().__init__(timeout=timeout, interact=interact)
         
         self.code = code
         self.user = user
@@ -107,6 +107,23 @@ class CodeEnterView(AutoDisableView):
         btn = ui.Button(label="Pemission Granted!", style=discord.ButtonStyle.primary)
         self.add_item(btn)
         await super().stop()
+
+class InteractDeferCodeEnterView(CodeEnterView):
+    """
+    You must pass in the interaction
+    """
+    interact: Interaction
+    
+    def __init__(self, interact: Interaction, code: int, user: User | Member, channel: TextChannel | None = None, timeout: float | None = 60):
+        super().__init__(code, user, interact=interact, channel=channel, timeout=timeout)
+    
+    @override
+    async def send(self, content: str | None = None):
+        interaction = self.interact
+        if not interaction.response.is_done():
+            await interaction.response.send_message(content, view=self)
+        else:
+            await interaction.followup.send(content, view=self)
 
 class GuildCodeEnterView(CodeEnterView):
     inviter: User | Member

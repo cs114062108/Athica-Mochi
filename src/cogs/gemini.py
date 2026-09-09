@@ -3,7 +3,7 @@ from __future__ import annotations
 import discord
 from discord.ext import commands
 from discord import app_commands
-from typing import Optional
+from typing import Optional, Literal
 
 import json
 
@@ -34,32 +34,54 @@ class AICog(commands.Cog):
         self.bot = bot
 
     # --- App commands --
-    @app_commands.command(name="get_chat_history", description="Get chat history with Gemini AI")
+    @app_commands.command(name="get_chat_history", description="Get chat history with Gemini AI as a file or text")
+    @app_commands.describe(user="Target user to view history for", 
+                           export_format="Choose export format: JSON data or Readable Markdown text")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
-    async def get_chat_history(self, interaction: discord.Interaction, user: Optional[discord.User] = None):
+    async def get_chat_history(self, interaction: discord.Interaction, 
+                               user: Optional[discord.User] = None,
+                               export_format: Literal["JSON", "Markdown (Readable)"] = "JSON"):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         in_guild = interaction.guild is not None
         is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
         ephemeral = in_guild and (not is_agent_channel)
         await interaction.response.defer(ephemeral=ephemeral)
         
+        # Check bot
         requester = interaction.user
-        is_member = family_manager.check_member(requester) or await self.bot.is_owner(requester)
+        target_user = user or requester
+        if target_user.bot:
+            await interaction.followup.send(f"{user.mention} is a bot. It won't have any chat history with the AI!")
+            return
+        
+        # Check member or owner
+        is_owner = await self.bot.is_owner(requester)
+        is_member = family_manager.check_member(requester) or is_owner
         is_checking_others = (user is not None) and (user != requester)
         if is_checking_others and not(is_member):
             await interaction.followup.send(f"{requester.mention}, you have to be a family member or my owner to view other's chat history!")
             return
         
-        target_user = user or requester
-        
-        chat_history = GeminiAI.export_chat_history(target_user)
-        chat_history = chat_history[:20]
-        chat_history_text = json.dumps(chat_history, indent=2, ensure_ascii=False)
-        file_name = f"chat_history_{target_user.display_name}.json"
+        # Deal with format
+        if export_format == "JSON":
+            chat_history = GeminiAI.export_chat_history(target_user)
+            max_lenth = 20
+            if chat_history:
+                chat_history = chat_history[-max_lenth:]
+            chat_history_text = json.dumps(chat_history, indent=2, ensure_ascii=False)
+            file_name = f"chat_history_{target_user.display_name}.json"
+        else:
+            chat_history_text = GeminiAI.format_chat_history_readable(target_user)
+            file_name = f"chat_history_{target_user.display_name}.md"
         
         # Check size to send directly as message or export as Discord file attachment
         if len(chat_history_text) <= 1800:
             output_text = f"This is the chat history for {target_user.mention}:\n"
-            output_text += f"```json\n{chat_history_text}\n```"
+            if export_format == "JSON":
+                output_text += f"```json\n{chat_history_text}\n```"
+            else:
+                output_text += chat_history_text
             await interaction.followup.send(output_text)
         else:
             # Buffer for file attachment

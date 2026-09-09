@@ -21,8 +21,8 @@ from src.utils import loader
 # Logger
 from src.utils import Logger
 
-# Member Data
-from src.utils import MemberData
+# Member Data, Grocery items data
+from src.utils import MemberData, Grocery
 
 # Bot Info
 from src.data.info import BotInfo
@@ -43,14 +43,17 @@ class FamilyManager():
     agent_channel_id_map: dict[str, str]
     
     # Groceries
-    items_dict: defaultdict[str, int]
+    grocery_dict: defaultdict[str, Grocery]
+    grocery_updated: bool
 
     # --- Family members ---
     family_members: list[User | Member]
     family_member_ids: list[int]
     family_member_names: list[str]
+    family_member_roles: list[str]
     family_member_datas: list[MemberData]
     family_member_data_map: dict[int, MemberData] # {ID, data}
+    role_name_member_map: dict[str, User | Member] # {role, User | Member}
     
     def __init__(self, spread_manager: SpreadManager):
         self.spread_manager = spread_manager
@@ -61,23 +64,29 @@ class FamilyManager():
         self.bot = None
         
         # Groceries
-        self.items_dict = defaultdict(lambda: 0)
+        def get_default_grocery() -> Grocery:
+            grocery: Grocery = {"item_name": "Null", "amount": 0}
+            return grocery
+        
+        self.grocery_dict = defaultdict(get_default_grocery)
+        self.grocery_updated = False
 
         # --- Family members ---
         self.family_members = []
         self.family_member_ids = []
         self.family_member_names = []
+        self.family_member_roles = []
         self.family_member_datas = []
         self.family_member_data_map = {}
+        self.role_name_member_map = {}
         
         # -- Target Channel IDs --
         self.agent_channel_id_map = {}
-        self.setup()
     
-    def setup(self):
+    async def setup(self):
         # -- Target Channel IDs --
-        channel_sheet = self.sync_get_channel_work_sheet()
-        channel_rows = channel_sheet.get_all_records()
+        channel_sheet = await self.get_channel_work_sheet()
+        channel_rows = await self.spread_manager.sheet_get_all_records(channel_sheet)
         for row in channel_rows:
             key = row["guild_id"]
             val = row["channel_id"]
@@ -85,17 +94,22 @@ class FamilyManager():
         Logger.info(f"agent_channel_id_map = {self.agent_channel_id_map}")
 
         # --- Member IDs ---
-        member_sheet = self.sync_get_member_work_sheet()
-        member_rows = member_sheet.get_all_records()
+        member_sheet = await self.get_member_work_sheet()
+        member_rows = await self.spread_manager.sheet_get_all_records(member_sheet)
         self.family_member_datas = member_rows
         for member_dat in self.family_member_datas:
             member_id = member_dat["id"]
             member_name = member_dat["name"]
+            member_role = member_dat["role"]
             self.family_member_ids.append(member_id)
             self.family_member_names.append(member_name)
+            self.family_member_roles.append(member_role)
             self.family_member_data_map[member_id] = member_dat
         Logger.info(f"Got {len(self.family_member_ids)} family member datas")
         Logger.info(f"Family member IDs: {self.family_member_ids}")
+        
+        # --- Grocery data ---
+        await self.load_in_all_grocery_from_spread()
     
     async def pass_bot(self, bot: BotEngine):
         """Pass the bot to family_manager, and get the members"""
@@ -116,21 +130,37 @@ class FamilyManager():
                     self.family_members.append(member)
                     if not self.bot.owner:
                         await self.bot.is_owner(member)
+                    member_dat = self.get_member_data_by_id(member_id)
+                    member_role = member_dat["role"]
+                    self.role_name_member_map[member_role] = member
             except Exception as err:
                 pass
 
         Logger.info(f"Successfully get {len(self.family_members)}/{len(self.family_member_ids)} member instances")
 
-        for member in self.family_members:
-            member_role = self.family_member_data_map[member.id]["role"]
-            await member.send(f"Hi {member.mention}, member **{member_role}** of the family!")
+        if IS_CLOUD: # 'Cause someone complained
+            for member in self.family_members:
+                member_role = self.family_member_data_map[member.id]["role"]
+                await member.send(f"Hi {member.mention}, member **{member_role}** of the family!")
 
     async def report_to_owner(self, issue_text: str):
         if self.bot:
             await self.bot.report_to_owner(issue_text)
 
     # --- Member Helpers ---
+    def check_role_exists(self, role: str) -> bool:
+        """Check if a role name exists"""
+        return role in self.family_member_roles
+    
+    def get_role_member(self, role: str) -> User | Member | None:
+        """Get the member by the role name, else None"""
+        if self.check_role_exists(role):
+            member = self.role_name_member_map.get(role)
+            return member
+        return None
+    
     def check_member(self, user: User | Member) -> bool:
+        """Check if a user is a family member"""
         return user.id in self.family_member_ids
 
     async def send_to_members(self, msg_text: str):
@@ -138,11 +168,19 @@ class FamilyManager():
         for member in self.family_members:
             await member.send(msg_text)
 
-    async def add_member(self, interaction: Interaction, user: User | Member, role: str) -> MemberData | None:
+    async def add_member(self, interaction: Interaction, user: User | Member, role: str, inviter: User | Member) -> MemberData | None:
         """Add member API"""
         if user.id in self.family_member_ids:
             return None
 
+        # Inviter
+        inviter_dat = self.get_member_data_by_id(inviter)
+        if inviter_dat:
+            inviter_role = inviter_dat["role"]
+            inviter_text = f"{inviter.mention} AKA **{inviter_role}**"
+        else:
+            inviter_text = f"{inviter.mention}"
+        
         # Prepare member data
         member_dat: MemberData = {}
         member_dat["id"] = user.id
@@ -151,12 +189,17 @@ class FamilyManager():
         member_dat["display_name"] = user.display_name
         member_dat["joined_time"] = str(interaction.created_at)
 
-        await self.send_to_members(f"User **{user.display_name}({user.name})** has joined to family as the role **{role}**! Welcome!")
+        await self.send_to_members(
+            f"User **{user.display_name}({user.name})** has joined to family as the role **{role}**, by the invitation of {inviter_text}! Welcome!"
+        )
         self.family_member_datas.append(member_dat)
         self.family_member_data_map[user.id] = member_dat
         self.family_member_ids.append(user.id)
+        self.family_member_names.append(user.name)
+        self.family_member_roles.append(role)
         self.family_members.append(user)
-        await user.send(f"Welcome to the family, {user.mention}! You have joined as the role **{role}**!")
+        self.role_name_member_map[role] = user
+        await user.send(f"Welcome to the family, {user.mention}! You have joined as the role **{role}** by the invitation of {inviter_text}!")
 
         log_msg = f"User {user.display_name}({user.name}) has joined the family as the role {role}"
         Logger.info(log_msg)
@@ -190,16 +233,115 @@ class FamilyManager():
         return None
     
     # --- Groceries ---
+    async def load_in_all_grocery_from_spread(self):
+        """Load in all grocery data from spread and pass into grocery_dict"""
+        Logger.info("Loading grocery data from spread")
+        grocery_dats = await self.read_all_grocery_from_spread()
+        if not grocery_dats:
+            return
+        
+        for grocery_dat in grocery_dats:
+            grocery_name = grocery_dat["item_name"]
+            self.grocery_dict[grocery_name] = grocery_dat
+    
+    async def read_all_grocery_from_spread(self) -> list[Grocery]:
+        """Read all grocery from spread and return the spread rows"""
+        sheet = await self.get_grocery_work_sheet()
+        grocery_dats = await self.spread_manager.sheet_get_all_records(sheet)
+        return grocery_dats
+    
+    async def save_all_grocery_to_spread(self) -> bool:
+        """Save all the grocery data to spread"""
+        # Check if grocery is updated
+        if not self.grocery_updated:
+            Logger.info("Nothing changed in grocery, don't save to spread")
+            return False
+        Logger.info("Grocery updated saving to spread:")
+        
+        sheet = await self.get_grocery_work_sheet()
+        
+        rows_to_append: list[list] = []
+        
+        for name, grocery in self.grocery_dict.items():
+            grocery_row = [val for key, val in grocery.items()]
+            row_number = await self.spread_manager.sheet_find_row(sheet, name)
+            if row_number:
+                await self.spread_manager.sheet_update_row(sheet, row_number, grocery_row)
+            else:
+                rows_to_append.append(grocery_row)
+        
+        await self.spread_manager.sheet_append_rows(sheet, rows_to_append)
+        Logger.info("Grocery saved to spread!")
+        
+        # Grocery updated
+        self.grocery_updated = False
+        
+        return True
+    
+    def clear_item(self, item_name: str) -> tuple[bool, int]:
+        """
+        Clear the amount of a item, returns succeed or not and the previous amount
+        
+        Returns:
+            succeed (bool): is True only if previous_amount is at least 1
+            previous_amount (int): is -1 if the item is not in the groceries data
+        """
+        previous_amount = -1
+        succeed = False
+        if item_name in self.grocery_dict:
+            previous_amount = self.grocery_dict[item_name]["amount"]
+            if previous_amount >= 1:
+                self.grocery_dict[item_name]["amount"] = 0
+                succeed = True
+        
+        # Grocery updated
+        if succeed:
+            self.grocery_updated = True
+        
+        return (succeed, previous_amount)
+    
+    def delete_item(self, item_name: str) -> tuple[bool, int]:
+        """
+        Delete an item completely from the groceries data, returns succeed or not and the previous amount
+
+        Returns:
+            succeed (bool): is True only if the item exist in the groceries data
+            previous_amount (int): is -1 if the item is not in the groceries data
+        """
+        previous_amount = -1
+        succeed = False
+        if item_name in self.grocery_dict:
+            previous_amount = self.grocery_dict[item_name]["amount"]
+            if previous_amount >= 1:
+                del self.grocery_dict[item_name]
+                succeed = True
+        
+        # Grocery updated
+        if succeed:
+            self.grocery_updated = True
+        
+        return (succeed, previous_amount)
+    
     def add_or_use_item(self, item_name: str, amount: int) -> tuple[bool, int]:
-        total_amount = self.items_dict[item_name]
+        """Add or use item, returns succeed or not and the final amount"""
+        total_amount = self.grocery_dict[item_name]["amount"]
         succeed = (amount <= total_amount) or (amount >= 0)
 
         if not succeed:
             return (succeed, amount)
 
-        self.items_dict[item_name] += amount
-        total_amount = self.items_dict[item_name]
-        return (succeed, total_amount)
+        self.grocery_dict[item_name]["amount"] += amount
+        
+        if self.grocery_dict[item_name]["item_name"] != item_name:
+            self.grocery_dict[item_name]["item_name"] = item_name
+        
+        final_amount = self.grocery_dict[item_name]["amount"]
+        
+        # Grocery updated
+        updated = succeed and (amount != 0)
+        self.grocery_updated = updated
+        
+        return (succeed, final_amount)
     
     # --- Agent channel ---
     async def set_agent_target_channel(self, guild_id: str, channel_id: str):
@@ -254,7 +396,7 @@ class FamilyManager():
         
         code = "".join([chr(r) for r in rands])
         
-        Logger.info(f"[SERVER INVITE] Generated Code: {code}")
+        Logger.info(f"[FAMILY INVITE] Generated Code: {code}")
         return code
     
     # --- Spread Helpers ---
@@ -272,12 +414,25 @@ class FamilyManager():
         
         return await self.spread_manager.get_or_create_worksheet(self.spreadsheet_name, worksheet_name, headers)
     
-    async def get_worksheet(self, worksheet_name: str) -> Worksheet | None:
-        """Get worksheet"""
-        if not self.spread_manager.client:
-            return None
-        
-        return await self.spread_manager.get_worksheet(self.spreadsheet_name, worksheet_name)
+    def sync_get_grocery_work_sheet(self) -> Worksheet:
+        worksheet_name = "groceries-data"
+        headers = ["item_name", "amount"]
+        return self.sync_get_or_create_worksheet(worksheet_name, headers)
+    
+    async def get_grocery_work_sheet(self) -> Worksheet:
+        worksheet_name = "groceries-data"
+        headers = ["item_name", "amount"]
+        return await self.get_or_create_worksheet(worksheet_name, headers)
+    
+    def sync_get_member_work_sheet(self) -> Worksheet:
+        worksheet_name = "family-members-data"
+        headers = ["id", "name", "role", "display_name", "joined_time"]
+        return self.sync_get_or_create_worksheet(worksheet_name, headers)
+            
+    async def get_member_work_sheet(self) -> Worksheet:
+        worksheet_name = "family-members-data"
+        headers = ["id", "name", "role", "display_name", "joined_time"]
+        return await self.get_or_create_worksheet(worksheet_name, headers)
         
     def sync_get_channel_work_sheet(self) -> Worksheet:
         worksheet_name = "agent_channel_map"
@@ -287,14 +442,4 @@ class FamilyManager():
     async def get_channel_work_sheet(self) -> Worksheet:
         worksheet_name = "agent_channel_map"
         headers = ["guild_id", "channel_id"]
-        return await self.get_or_create_worksheet(worksheet_name, headers)
-
-    def sync_get_member_work_sheet(self) -> Worksheet:
-        worksheet_name = "family-members-data"
-        headers = ["id", "name", "role", "display_name", "joined_time"]
-        return self.sync_get_or_create_worksheet(worksheet_name, headers)
-            
-    async def get_member_work_sheet(self) -> Worksheet:
-        worksheet_name = "family-members-data"
-        headers = ["id", "name", "role", "display_name", "joined_time"]
         return await self.get_or_create_worksheet(worksheet_name, headers)

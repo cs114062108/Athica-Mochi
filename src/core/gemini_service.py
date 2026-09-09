@@ -8,6 +8,7 @@ from discord.ext import commands
 from discord import app_commands
 from discord import User, Member
 
+import json
 import asyncio
 import functools
 from typing import AsyncGenerator, Generator, Optional, Callable, Coroutine
@@ -15,6 +16,9 @@ from typing import AsyncGenerator, Generator, Optional, Callable, Coroutine
 from src.data.api import *
 from src.utils import Logger
 from src.core.services import spread_manager
+
+# Chat History
+from src.utils import ChatHistoryData
 
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
@@ -165,16 +169,8 @@ class GeminiService:
         model_name = self.user_model_names.get(user_name, "Nothing")
         return model_name
     
-    def export_chat_history(self, user: User | Member | str) -> list[dict[str, str | list[str]]]:
-        """
-        Returns the formatted chat history of a user
-
-        Args:
-            user (User, Member, str): The user object or the name of the user
-
-        Returns:
-            dict[str, str]: The chat history data
-        """
+    def get_chat_history(self, user: User | Member | str):
+        """Get a chat history object for a user"""
         # Get the user id or name
         if isinstance(user, User) or isinstance(user, Member):
             user_id = str(user.id)
@@ -191,6 +187,19 @@ class GeminiService:
         
         chat_session = self.chat_sessions[user_name]
         raw_history = chat_session.history
+        return raw_history
+    
+    def export_chat_history(self, user: User | Member | str) -> list[ChatHistoryData]:
+        """
+        Returns the formatted chat history of a user
+
+        Args:
+            user (User, Member, str): The user object or the name of the user
+
+        Returns:
+            dict[str, str]: The chat history data
+        """
+        raw_history = self.get_chat_history(user)
         
         # -- Format the chat history --
         formatted_history = []
@@ -249,6 +258,46 @@ class GeminiService:
             })
         
         return formatted_history
+    
+    def format_chat_history_readable(self, user: User | Member | str, max_lenth: int | None = None) -> str:
+        """
+        Formats chat history as a clean, human-readable Markdown transcript.
+        
+        Args:
+            user (User, Member, str): The user object or name
+            max_lenth (int, None): The max lenth
+        
+        Returns:
+            out (str):
+                The markdown text
+        """
+        history = self.export_chat_history(user)
+        if not history:
+            return "No chat history found."
+        if max_lenth:
+            history = history[-max_lenth:]
+
+        if hasattr(user, "display_name"):
+            user_display_name = user.display_name
+        else:
+            user_display_name = str(user)
+        
+        lines = [f"# Chat History Transcript for User: {user_display_name}\n"]
+        for idx, entry in enumerate(history, 1):
+            role_title = "👤 User" if entry["role"] == "user" else "🤖 Gemini AI"
+            lines.append(f"### [{idx}] {role_title}")
+            for part in entry["parts"]:
+                p_type = part.get("type")
+                if p_type == "text":
+                    lines.append(f"{part['text']}\n")
+                elif p_type == "function_call":
+                    lines.append(f"🔧 **Tool Call:** `{part['name']}` with args `{json.dumps(part['args'], ensure_ascii=False)}`\n")
+                elif p_type == "function_response":
+                    lines.append(f"⚙️ **Tool Response (`{part['name']}`):**\n```json\n{json.dumps(part['response'], indent=2, ensure_ascii=False)}\n```\n")
+                elif p_type == "inline_data":
+                    lines.append(f"🖼️ *[Attached Media: {part['mime_type']}]*\n")
+            lines.append("---")
+        return "\n".join(lines)
     
     def get_chat_session(self, user: User | Member | str) -> ChatSession:
         """

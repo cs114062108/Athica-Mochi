@@ -121,7 +121,7 @@ class MonsterCog(commands.Cog):
         
         msg_str = f"{interaction.user.mention} Developer, here is the monster guilds message count map:" + '\n'
         map_str = json.dumps(self.guilds_message_count, indent=2, ensure_ascii=False)
-        msg_str += f"```\n{map_str}\n```"
+        msg_str += f"```json\n{map_str}\n```"
         msg_str += f"Current guild id: `{interaction.guild_id}`"
         await interaction.response.send_message(msg_str, ephemeral=True)
     
@@ -203,7 +203,7 @@ class MonsterCog(commands.Cog):
         """
         last_three_monsters_info = monsters_info[:3]
         output = json.dumps(last_three_monsters_info, indent=2, ensure_ascii=False)
-        await interaction.followup.send(f"{user.mention} Last three monsters info:" + f"```\n{output}\n```")
+        await interaction.followup.send(f"{user.mention} Last three monsters info:" + f"```json\n{output}\n```")
         """
         
         embed = discord.Embed(description="Your all monsters brief info:", color=discord.Colour.blue())

@@ -9,11 +9,11 @@ from src.data.api import *
 from src.utils import Logger
 from src.core.services import family_manager
 
-cog = ToolCog("family_tool_cog")
+cog = ToolCog("grocery_tool_cog")
 
 @cog.tool
 def read_all_groceries() -> str:
-    """Call this tool to read all the item or grocery recorded.
+    """Call this tool to read all the groceries recorded.
     It is recommended to call this tool before you record item using `record_groceries` if neccessary.
 
     Args:
@@ -21,18 +21,18 @@ def read_all_groceries() -> str:
     
     Returns:
         out (str):
-        A jsonfied result to tell you all the item or grocery recorded.
+        A jsonfied result to tell you all the item or groceries recorded.
     """
-    Logger.info("[DUMMY TOOL] The Gemini AI Agent called `read_all_groceries` to confirm")
-    groceries_dict = family_manager.items_dict
+    Logger.info("[Add Grocery Tool] The Gemini AI Agent called `read_all_groceries` to confirm")
+    groceries_dict = family_manager.grocery_dict
     groceries_dict_text = json.dumps(groceries_dict, indent=2, ensure_ascii=False)
     output_text = "All groceries recorded recently:\n"
-    output_text += f"```\n{groceries_dict_text}\n```"
+    output_text += f"{groceries_dict_text}"
     return output_text
 
 @cog.tool
 def record_groceries(item_name: str, amount: int) -> str:
-    """Call this tool when the user want to record the amount of an item or grocery.
+    """Call this tool when the user want to record the amount of a grocery item.
     Given that items may be added by other members or by manually,
     it is recommended to call `read_all_groceries` to confirm the items recorded recently, 
     so you don't append a second item that means the same thing.
@@ -40,8 +40,8 @@ def record_groceries(item_name: str, amount: int) -> str:
     You don't need to call this tool if the amount the add or use is zero.
     
     Args:
-        item_name (str): The name of the grocery or item, prefer English over Mandarin
-        amout (int): The amout of the grocery or item, it can be a negative number, but it must be an integer
+        item_name (str): The name of the grocery item, prefer English over Mandarin, also prefer singular over plural
+        amout (int): The amout of the grocery item, it can be a negative number, but it must be an integer
 
     Returns:
         out (str):
@@ -57,9 +57,31 @@ def record_groceries(item_name: str, amount: int) -> str:
     else:
         result = f"Sorry, you don't have {amount} '{item_name}' to remove, you only have {final_amount}!"
     
-    Logger.info(f"[Dummy Tool] {result}")
+    Logger.info(f"[Check Grocery Tool] {result}")
     return result
 
+@cog.tool
+def clear_grocery_item(item_name: str) -> str:
+    """Call this tool if the user wants to record that a grocery item has run out.
+
+    Args:
+        item_name (str): The name of the grocery item
+
+    Returns:
+        out (str):
+        The function will tell you the result. Make sure to report to the user if something went wrong.
+    """
+    succeeded, prev_amount = family_manager.clear_item(item_name)
+    if succeeded:
+        result = f"Succeeded! It is recorded that you have run out of the previous {prev_amount} '{item_name}'!"
+    else:
+        if prev_amount == -1:
+            result = f"Failed! The is no '{item_name}' in the groceries data!"
+        else:
+            result = f"Um, the previous amount of '{item_name}' is already {prev_amount}!"
+
+    Logger.info(f"[Clear Grocery Tool] {result}")
+    return result
 
 # -- Setup --
 def setup(engine: ExtensionEngine):

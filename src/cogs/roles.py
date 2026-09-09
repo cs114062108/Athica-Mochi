@@ -124,7 +124,7 @@ class Roles(commands.Cog):
         
         msg_str = f"{interaction.user.mention} Developer, here is the colour role message id map:" + '\n'
         map_str = json.dumps(self.colour_role_message_id_map, indent=2, ensure_ascii=False)
-        msg_str += f"```\n{map_str}\n```"
+        msg_str += f"```json\n{map_str}\n```"
         msg_str += f"Current guild id: `{interaction.guild_id}`"
         await interaction.response.send_message(msg_str, ephemeral=True)
     

@@ -1,9 +1,9 @@
 # Athica-Mochi
 My First Discord Bot
 
-這是一個專為資工系大一專案開發的 Discord 機器人，支援多種互動模式。
+This is a Discord bot developed specifically for a Computer Science freshman project, supporting various interactive modes.
 
-## 核心功能
+## Core Features
 - **跨環境對話**：支援伺服器頻道、特定頻道過濾以及個人私訊 (DM)。
 - **Cog 模組化架構**：易於擴充功能。
 - **Slash Commands**：支援現代化的斜線指令。
@@ -16,6 +16,7 @@ My First Discord Bot
 - `TARGET_CHANNEL_ID`
 - `MESSAGE_SPREADSHEET_NAME`
 - `MONSTER_SPREADSHEET_NAME`
+- `GEMINI_SPREAD_SHEET_NAME`
 
 ## 雲端部署
 ### Render

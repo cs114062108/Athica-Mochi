@@ -105,7 +105,7 @@
              Gemini, Family: Move DM call gemini AI agent and grocery app commands from Gemini to Family
              Toolbox, FamilyManager: move grocery record from GeminiToolbox to family_manager
 
-[2026/09/05] MonsterCog: try fix wild monster spawning, remove the suspicious 
+[2026/09/05] MonsterCog: try fix wild monster spawning, remove the suspicious "return"
              MonsterCog: move some helper functions to monster_manager
              mainbot, loader: flask app load template HTMLs
              mainbot, bot_engine: move some functions to BotEngine
@@ -122,6 +122,26 @@
              help, UI, roles, monster, imag, greetings, gemini, fun, family, eval: decorated some app commands
              menu: manually assign the DM context rules for the context menus
              GeminiService: added a method to retrieve json-formatted chat history
+             === Git commited and pushed ===
+             GeminiService: added a method to retrieve markdown-formatted chat history
+
+             spread_manager, family_manager: spread edit specific row, save groceries to spread
+
+[2026/09/08] BotEngine: now setup_services in the asynchronous setup_hook
+             monster_manager: make setup asynchronous
+             family_manager: make setup asynchronous
+             BotEngine: user asyncio.gather() to run the asynchronous setups togather
+             family_manager: make grocery_dict a dict of Grocery(TypedDict)
+             family_manager: load grocery data from spread when setup
+             info.json: added 'gemini-3.8-flash' to the model list
+             family_manager: added clear_item(item_name), delete_item(item_name)
+             family: added command check_family_member
+             family: command add_family_member code verify
+             test_tool: remove from git
+             
+             rename family_tools to grocery_tools
+             test_tool: add to git
+             grocery_tool: added tool 'clear_grocery_item'
              === Git commited and pushed ===
 
              abcdefghijklmnopqrstuvwxyz

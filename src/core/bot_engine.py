@@ -57,8 +57,13 @@ class BotEngine(commands.Bot):
     async def setup_services(self):
         """Setup other services"""
         Logger.info("Setup other services")
-        monster_manager.setup()
-        family_manager.setup()
+        
+        to_setup = [
+            monster_manager.setup(), 
+            family_manager.setup()
+        ]
+        
+        await asyncio.gather(*to_setup)
     
     async def passes_bot(self):
         """Passes the bot instance to some other services"""
@@ -72,7 +77,7 @@ class BotEngine(commands.Bot):
     async def setup_hook(self):
         """Run when setting up"""
         # -- Setup other services --
-        #await self.setup_services()
+        await self.setup_services()
         
         # -- Pass bot --
         await self.passes_bot()

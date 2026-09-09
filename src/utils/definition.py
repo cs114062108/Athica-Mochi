@@ -3,11 +3,32 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import overload, TypedDict, Protocol, Callable
 
+# --- For grocery item data ---
+class Grocery(TypedDict):
+    item_name: str
+    amount: int
+    last_recorded_by: str
+
+# --- For gemini chat history data ---
+class ChatFunctionCallResponse(TypedDict):
+    result: str
+
+class ChatHistoryPart(TypedDict):
+    type: str
+    text: str
+    name: str
+    args: dict[str, object]
+    response: str
+
+class ChatHistoryData(TypedDict):
+    role: str
+    parts: list[ChatHistoryPart]
+
 # --- For family member ---
 class MemberData(TypedDict):
     id: int
     name: int
-    role: int
+    role: str
     display_name: int
     joined_time: str
 

@@ -50,7 +50,6 @@ class CodeEnterCog(commands.Cog):
             if (await self.bot.is_owner(inviter)):
                 await guild.system_channel.send("Developer detected. Initializing debug mode.")
                 Logger.info("[SERVER INVITE] But you are my developer")
-                
         
         # Generate code and DM it
         code = self.gen_code()
@@ -60,13 +59,14 @@ class CodeEnterCog(commands.Cog):
         code_text += f"||```\n{code}\n```||"
         dm_message = await inviter.send(code_text)
         
-        # Wait for code
+        # Send the view
         timeout = 60
         Logger.info("[SERVER INVITE] Sending view...")
         code_enter_view = GuildCodeEnterView(code, inviter, guild, timeout=timeout)
         await code_enter_view.send(f"Enter the code I messaged you here in `{timeout}` seconds:")
         Logger.info("[SERVER INVITE] View sent!")
-        #await asyncio.sleep(60)
+        
+        # Wait for code
         await code_enter_view.wait() # wait until view is interacted or timeouted
         if code_enter_view.granted:
             await guild.system_channel.send("Permission confirmed!")
