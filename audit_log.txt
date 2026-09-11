@@ -157,4 +157,12 @@
              GeminiAI: get_response(), get_streaming_response() Check if the user's display name have changed before calling get_chat_session()
              === Git commited and pushed ===
 
+[2026/09/10] family_manager: clear_item() add user_name parameter and will update the 'last_update'
+             family_manager: delete_item() add user_name to, but do nothing
+             grocery_tools: de-commented clear_grocery_item() and added user_name parameter
+             family_manager: rewrite the entire spreadsheet when saving grocery, doesn't matter 'cause every row is to be rewritten or append
+             grocery_tools: added tool delete_grocery_item()
+             src.utils.count_lock: CountLock
+             === Git commited and pushed ===
+
              abcdefghijklmnopqrstuvwxyz

@@ -71,6 +71,7 @@ class FamilyCog(commands.Cog):
             await message.reply(response_text)
     
     # --- App commands --
+    # -- Member --
     @app_commands.command(name="add_family_member", description="Add a user to the family members")
     @app_commands.describe(user="The user you want to add as a family member", role="The role name of the family member")
     @app_commands.guild_only()
@@ -158,7 +159,36 @@ class FamilyCog(commands.Cog):
         output_text += f"```json\n{member_dat_text}\n```"
 
         await interaction.channel.send(output_text)
+    
+    @app_commands.command(name="check_family_member", description="Check if a user is a family member")
+    @app_commands.describe(user="The user you want to check")
+    @helper.maybe_guilds
+    async def check_family_member(self, interaction: discord.Interaction, user: discord.User):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+        
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        # Check if the user to add is already a member
+        user_is_member = family_manager.check_member(user)
+        if user_is_member:
+            member_dat = family_manager.get_member_data_by_id(user.id)
+            role_name = member_dat["role"]
+            output_text = f"Yes, {user.mention} has the family member role **{role_name}**:\n"
+            member_dat_text = json.dumps(member_dat, indent=2, ensure_ascii=False)
+            output_text += f"```json\n{member_dat_text}\n```"
+            await interaction.followup.send(output_text)
+        else:
+            await interaction.followup.send(f"No, {user.mention} is not an family member!")
 
+    # -- Agent Target Channel --
     @app_commands.command(name="set_agent_target_channel", description="Set a channel for the AI agent in your guild")
     @helper.maybe_guilds
     @app_commands.guild_only()
@@ -196,10 +226,62 @@ class FamilyCog(commands.Cog):
         else:
             await interaction.response.send_message("The agent target channel of the server has not been set yet!")
     
-    @app_commands.command(name="check_family_member", description="Check if a user is a family member")
-    @app_commands.describe(user="The user you want to check")
+    # -- Groceries --
+    @app_commands.command(name="check_groceries", description="Check all the groceries the AI Agent recorded")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
-    async def check_family_member(self, interaction: discord.Interaction, user: discord.User):
+    async def check_groceries(self, interaction: discord.Interaction):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+
+        groceries_dict = family_manager.grocery_dict
+        groceries_dict_text = json.dumps(groceries_dict, indent=2, ensure_ascii=False)
+        output_text = "All groceries recorded by Gemini AI:\n"
+        output_text += f"```json\n{groceries_dict_text}\n```"
+        await interaction.followup.send(output_text)
+
+    @app_commands.command(name="add_grocery", description="Add or remove specific amount of a grocery item from the data")
+    @app_commands.describe(item_name="The name of the item", amount="The amount of the item", unit="Optional, the unit of the item")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def add_grocery(self, interaction: discord.Interaction, item_name: str, amount: int,
+                            unit: Optional[str] = None):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        update_time = str(interaction.created_at)
+        member = interaction.user
+        member_role = member.display_name
+        if is_member:
+            member_dat = family_manager.get_member_data_by_id(member.id)
+            member_role = member_dat["role"]
+        amount = float(amount) # To simulate that it is the AI Agent that added it
+        succeed, final_amount = family_manager.add_or_use_item(item_name, amount, user_name=member_role, unit=unit)
+        await interaction.followup.send(f"{'Succeeded' if succeed else 'Failed'}, the final amount of '{item_name}' is {final_amount}")
+    
+    @app_commands.command(name="clear_grocery", description="Set the amount of a grocery data to zero")
+    @app_commands.describe(item_name="The name of the item")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def clear_grocery(self, interaction: discord.Interaction, item_name: str):
         in_guild = interaction.guild is not None
         is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
         ephemeral = in_guild and (not is_agent_channel)
@@ -212,17 +294,51 @@ class FamilyCog(commands.Cog):
             await interaction.followup.send("No, you are not a family member or my owner!")
             return
         
-        # Check if the user to add is already a member
-        user_is_member = family_manager.check_member(user)
-        if user_is_member:
-            member_dat = family_manager.get_member_data_by_id(user.id)
-            role_name = member_dat["role"]
-            output_text = f"Yes, {user.mention} has the family member role **{role_name}**:\n"
-            member_dat_text = json.dumps(member_dat, indent=2, ensure_ascii=False)
-            output_text += f"```json\n{member_dat_text}\n```"
-            await interaction.followup.send(output_text)
+        update_time = str(interaction.created_at)
+        member = interaction.user
+        member_role = member.display_name
+        if is_member:
+            member_dat = family_manager.get_member_data_by_id(member.id)
+            member_role = member_dat["role"]
+        
+        succeed, prev_amount = family_manager.clear_item(item_name, user_name=member_role)
+        if succeed:
+            await interaction.followup.send(f"Succeeded, you ({member_role}) have cleared the previous {prev_amount} '{item_name}'")
         else:
-            await interaction.followup.send(f"No, {user.mention} is not an family member!")
+            if prev_amount == -1:
+                await interaction.followup.send(f"Failed, the item '{item_name}' does not exist!")
+            else:
+                await interaction.followup.send(f"Failed, the amount of '{item_name}' is already {prev_amount}!")
+    
+    @app_commands.command(name="delete_grocery", description="Delete a grocery completely from the data")
+    @app_commands.describe(item_name="The name of the item")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def delete_grocery(self, interaction: discord.Interaction, item_name: str):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+        
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        update_time = str(interaction.created_at)
+        member = interaction.user
+        member_role = member.display_name
+        if is_member:
+            member_dat = family_manager.get_member_data_by_id(member.id)
+            member_role = member_dat["role"]
+        
+        succeed, prev_amount = family_manager.delete_item(item_name, user_name=member_role)
+        if succeed:
+            await interaction.followup.send(f"Succeeded, you ({member_role}) have removed the previous {prev_amount} '{item_name}' from the data!")
+        else:
+            await interaction.followup.send(f"Failed, the item '{item_name}' does not exist!")
     
     @app_commands.command(name="save_groceries_to_spread", description="Save all the groceries to spreadsheet")
     @helper.maybe_guilds
@@ -282,56 +398,6 @@ class FamilyCog(commands.Cog):
         output_text = f"{requester.mention}, member **{member_role}** of the family, here are the grocery datas stored in spreadsheet:\n"
         output_text += f"```json\n{grocery_dats_text}\n```"
         await interaction.followup.send(output_text)
-    
-    @app_commands.command(name="check_groceries", description="Check all the groceries the AI Agent recorded")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @helper.maybe_guilds
-    async def check_groceries(self, interaction: discord.Interaction):
-        in_guild = interaction.guild is not None
-        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
-        ephemeral = in_guild and (not is_agent_channel)
-        await interaction.response.defer(ephemeral=ephemeral)
-
-        # Check owner or family member
-        is_owner = await self.bot.is_owner(interaction.user)
-        is_member = family_manager.check_member(interaction.user)
-        if not (is_owner or is_member):
-            await interaction.followup.send("No, you are not a family member or my owner!")
-            return
-
-        groceries_dict = family_manager.grocery_dict
-        groceries_dict_text = json.dumps(groceries_dict, indent=2, ensure_ascii=False)
-        output_text = "All groceries recorded by Gemini AI:\n"
-        output_text += f"```json\n{groceries_dict_text}\n```"
-        await interaction.followup.send(output_text)
-
-    @app_commands.command(name="add_groceries", description="Add or remove grocery from the list")
-    @app_commands.describe(item_name="The name of the item", amount="The amount of the item", unit="Optional, the unit of the item")
-    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
-    @helper.maybe_guilds
-    async def add_groceries(self, interaction: discord.Interaction, item_name: str, amount: int,
-                            unit: Optional[str] = None):
-        in_guild = interaction.guild is not None
-        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
-        ephemeral = in_guild and (not is_agent_channel)
-        await interaction.response.defer(ephemeral=ephemeral)
-
-        # Check owner or family member
-        is_owner = await self.bot.is_owner(interaction.user)
-        is_member = family_manager.check_member(interaction.user)
-        if not (is_owner or is_member):
-            await interaction.followup.send("No, you are not a family member or my owner!")
-            return
-        
-        update_time = str(interaction.created_at)
-        member = interaction.user
-        member_role = member.display_name
-        if is_member:
-            member_dat = family_manager.get_member_data_by_id(member.id)
-            member_role = member_dat["role"]
-        amount = float(amount) # To simulate that it is the AI Agent that added it
-        succeed, final_amount = family_manager.add_or_use_item(item_name, amount, user_name=member_role, unit=unit)
-        await interaction.followup.send(f"{'Succeeded' if succeed else 'Failed'}, the final amount of '{item_name}' is {final_amount}")
 
 
 async def setup(bot: commands.Bot):

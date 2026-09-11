@@ -42,7 +42,7 @@ def record_groceries(item_name: str, amount: int, user_name: str, unit: str) -> 
     Args:
         item_name (str): The name of the grocery item, prefer English over Mandarin, also prefer singular over plural
         amount (int): The amout of the grocery item, it can be a negative number, but it must be an integer
-        user_name (str): The name or role of the user who is making the last change to the item. If role and name both exists, prefer role over name
+        user_name (str): The name or role of the user who is making the last change to the item. If role and name both exists, prefer role over name.
         unit (Optional[str]): The unit of the item. You can pass in an empty string if there is not specific unit. Passing this argument will overide the original unit.
 
     Returns:
@@ -58,9 +58,9 @@ def record_groceries(item_name: str, amount: int, user_name: str, unit: str) -> 
     succeeded, final_amount = family_manager.add_or_use_item(item_name, amount, user_name=user_name, unit=unit)
     if succeeded:
         if amount >= 0:
-            result = f"You added {amount} '{unit}' of '{item_name}' to the list!"
+            result = f"You ({user_name}) added {amount} '{unit}' of '{item_name}' to the list!"
         else:
-            result = f"You removed {amount} '{unit}' of '{item_name}' from the list!"
+            result = f"You ({user_name}) removed {amount} '{unit}' of '{item_name}' from the list!"
         result += f" Now you have {final_amount} '{unit}' of '{item_name}'!"
     else:
         result = f"Sorry, you don't have {amount} '{unit}' of '{item_name}' to remove, you only have {final_amount} '{prev_unit}'!"
@@ -72,21 +72,22 @@ def record_groceries(item_name: str, amount: int, user_name: str, unit: str) -> 
     Logger.info(f"[Add Grocery Tool] {result}")
     return result
 
-#@cog.tool # Temp commented off
-def clear_grocery_item(item_name: str) -> str:
+@cog.tool
+def clear_grocery_item(item_name: str, user_name: str) -> str:
     """Call this tool if the user wants to record that a grocery item has run out.
 
     Args:
         item_name (str): The name of the grocery item
+        user_name (str): The name or role of the user who is making the last change to the item. If role and name both exists, prefer role over name.
 
     Returns:
         out (str):
         The function will tell you the result.
         Make sure to report the result to the user and alert if something went wrong.
     """
-    succeeded, prev_amount = family_manager.clear_item(item_name)
+    succeeded, prev_amount = family_manager.clear_item(item_name, user_name=user_name)
     if succeeded:
-        result = f"Succeeded! It is recorded that you have run out of the previous {prev_amount} '{item_name}'!"
+        result = f"Succeeded! You ({user_name}) have recorded that you have run out of the previous {prev_amount} '{item_name}'!"
     else:
         if prev_amount == -1:
             result = f"Failed! The is no '{item_name}' in the groceries data!"
@@ -95,6 +96,30 @@ def clear_grocery_item(item_name: str) -> str:
 
     Logger.info(f"[Clear Grocery Tool] {result}")
     return result
+
+@cog.tool
+def delete_grocery_item(item_name: str, user_name: str) -> str:
+    """Call this tool only if the user wants delete a grocery item from the data entirely. 
+    Call the other tool `clear_grocery_item` instead if the user just wants to clear the amount of an item.
+    
+    Args:
+        item_name (str): The name of the grocery item
+        user_name (str): The name or role of the user who is making the last change to the item. If role and name both exists, prefer role over name.
+
+    Returns:
+        out (str):
+        The function will tell you the result.
+        Make sure to report the result to the user and alert if something went wrong.
+    """
+    succeeded, prev_amount = family_manager.delete_item(item_name, user_name=user_name)
+    if succeeded:
+        result = f"Succeeded! You ({user_name}) have deleted the previous {prev_amount} '{item_name}'!"
+    else:
+        result = f"Failed! The is no '{item_name}' in the groceries data!"
+
+    Logger.info(f"[Delete Grocery Tool] {result}")
+    return result
+
 
 # -- Setup --
 def setup(engine: ExtensionEngine):

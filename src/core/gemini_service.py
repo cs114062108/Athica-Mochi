@@ -21,6 +21,7 @@ from src.core.services import spread_manager, family_manager
 from src.utils import ChatHistoryData
 from .gemini_helper import format_chat_history_readable
 
+# Bot
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from src.core.bot_engine import BotEngine
@@ -30,6 +31,9 @@ from src.data.info import BotInfo
 
 # Tools
 from src.core.gemini_toolbox import GeminiToolbox, ToolType
+
+# Count Lock
+from src.utils import CountLock, QueueFullError
 
 class GeminiService:
     """
@@ -58,6 +62,10 @@ class GeminiService:
     # Gemini tools
     tools: list[ToolType]
 
+    # Count Lock & timeout
+    count_lock: CountLock
+    timeout: float
+    
     # Bot: to report issue to owner
     bot: BotEngine | None
     
@@ -74,6 +82,10 @@ class GeminiService:
             Logger.warning("Gemini API Key is missing. AI features will be disabled.")
             return
 
+        # Count Lock & timeout
+        self.count_lock = CountLock(max_count=2, max_que=2)
+        self.timeout = 120.0
+        
         # Bot: to report issue to owner
         self.bot = None
 
@@ -433,7 +445,7 @@ class GeminiService:
             chat = self.get_chat_session(user)
             chat.enable_automatic_function_calling = True
             Logger.info("Got chat session, waiting for response...")
-
+            
             # Use the default event loop to run the blocking SDK call in a separate thread
             loop = asyncio.get_event_loop()
             

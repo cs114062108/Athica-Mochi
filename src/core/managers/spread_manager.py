@@ -260,3 +260,24 @@ class SpreadManager():
             updated_fields
         )
     
+    def sync_sheet_delete_row(self, sheet: Worksheet, row_index: int):
+        """Delete a row by row index (1-based indexing)."""
+        return sheet.delete_rows(row_index)
+
+    async def sheet_delete_row(self, sheet: Worksheet, row_index: int):
+        """Delete a row asynchronously."""
+        return await self.run_blocking(self.sync_sheet_delete_row, sheet, row_index)
+
+    def sync_sheet_overwrite_all(self, sheet: Worksheet, headers: list[str], rows: Sequence[Sequence[str | int | float]]):
+        """
+        Clear worksheet and rewrite headers + all current rows.
+        Ideal for syncing key-value stores where items may have been deleted.
+        """
+        sheet.clear()
+        data = [headers] + [list(r) for r in rows]
+        return sheet.update("A1", data)
+
+    async def sheet_overwrite_all(self, sheet: Worksheet, headers: list[str], rows: Sequence[Sequence[str | int | float]]):
+        """Overwrite worksheet asynchronously."""
+        return await self.run_blocking(self.sync_sheet_overwrite_all, sheet, headers, rows)
+    

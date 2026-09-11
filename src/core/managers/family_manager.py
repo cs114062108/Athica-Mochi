@@ -270,68 +270,21 @@ class FamilyManager():
         Logger.info("Grocery updated saving to spread:")
         
         sheet = await self.get_grocery_work_sheet()
+        headers = typed_dict_get_keys(Grocery)
         
-        rows_to_append: list[list] = []
-        
+        # Prepare all current grocery rows
+        rows: list[list] = []
         for name, grocery in self.grocery_dict.items():
             grocery_row = [val for key, val in grocery.items()]
-            row_number = await self.spread_manager.sheet_find_row(sheet, name)
-            if row_number:
-                await self.spread_manager.sheet_update_row(sheet, row_number, grocery_row)
-            else:
-                rows_to_append.append(grocery_row)
-        
-        await self.spread_manager.sheet_append_rows(sheet, rows_to_append)
-        Logger.info("Grocery saved to spread!")
+            rows.append(grocery_row)
+            
+        # Overwrite worksheet with current state, automatically clearing deleted items
+        await self.spread_manager.sheet_overwrite_all(sheet, headers, rows)
         
         # Grocery updated
         self.grocery_updated = False
         
         return True
-    
-    def clear_item(self, item_name: str) -> tuple[bool, int]:
-        """
-        Clear the amount of a item, returns succeed or not and the previous amount
-        
-        Returns:
-            succeed (bool): is True only if previous_amount is at least 1
-            previous_amount (int): is -1 if the item is not in the groceries data
-        """
-        previous_amount = -1
-        succeed = False
-        if item_name in self.grocery_dict:
-            previous_amount = self.grocery_dict[item_name]["amount"]
-            if previous_amount >= 1:
-                self.grocery_dict[item_name]["amount"] = 0
-                succeed = True
-        
-        # Grocery updated
-        if succeed:
-            self.grocery_updated = True
-        
-        return (succeed, previous_amount)
-    
-    def delete_item(self, item_name: str) -> tuple[bool, int]:
-        """
-        Delete an item completely from the groceries data, returns succeed or not and the previous amount
-
-        Returns:
-            succeed (bool): is True only if the item exist in the groceries data
-            previous_amount (int): is -1 if the item is not in the groceries data
-        """
-        previous_amount = -1
-        succeed = False
-        if item_name in self.grocery_dict:
-            previous_amount = self.grocery_dict[item_name]["amount"]
-            if previous_amount >= 1:
-                del self.grocery_dict[item_name]
-                succeed = True
-        
-        # Grocery updated
-        if succeed:
-            self.grocery_updated = True
-        
-        return (succeed, previous_amount)
     
     def add_or_use_item(self, item_name: str, amount: int, unit: str = "", user_name: str = "") -> tuple[bool, int]:
         """Add or use item, returns succeed or not and the final amount"""
@@ -361,9 +314,56 @@ class FamilyManager():
         
         # Grocery updated
         updated = succeed and (amount != 0 or unit != prev_unit or user_name != prev_user_name)
-        self.grocery_updated = updated
+        if updated:
+            self.grocery_updated = True
         
         return (succeed, final_amount)
+    
+    def clear_item(self, item_name: str, user_name: str = "") -> tuple[bool, int]:
+        """
+        Clear the amount of a item, returns succeed or not and the previous amount
+        
+        Returns:
+            succeed (bool): is True only if previous_amount is at least 1
+            previous_amount (int): is -1 if the item is not in the groceries data
+        """
+        previous_amount = -1
+        succeed = False
+        if item_name in self.grocery_dict:
+            previous_amount = self.grocery_dict[item_name]["amount"]
+            if previous_amount >= 1:
+                self.grocery_dict[item_name]["amount"] = 0
+                self.grocery_dict[item_name]["last_recorded_by"] = user_name
+                succeed = True
+        
+        # Grocery updated
+        updated = succeed
+        if updated:
+            self.grocery_updated = True
+        
+        return (succeed, previous_amount)
+    
+    def delete_item(self, item_name: str, user_name: str = "") -> tuple[bool, int]:
+        """
+        Delete an item completely from the groceries data, returns succeed or not and the previous amount
+
+        Returns:
+            succeed (bool): is True only if the item exist in the groceries data
+            previous_amount (int): is -1 if the item is not in the groceries data
+        """
+        previous_amount = -1
+        succeed = False
+        if item_name in self.grocery_dict:
+            previous_amount = self.grocery_dict[item_name]["amount"]
+            del self.grocery_dict[item_name]
+            succeed = True
+        
+        # Grocery updated
+        updated = succeed
+        if updated:
+            self.grocery_updated = True
+        
+        return (succeed, previous_amount)
     
     # --- Agent channel ---
     async def set_agent_target_channel(self, guild_id: str, channel_id: str):
