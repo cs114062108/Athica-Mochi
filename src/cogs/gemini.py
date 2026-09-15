@@ -33,7 +33,109 @@ class AICog(commands.Cog):
     def __init__(self, bot: commands.Bot):
         self.bot = bot
 
-    # --- App commands --
+    # --- Events ---
+    @commands.Cog.listener()
+    async def on_message(self, message: discord.Message):
+        """Use gemini API directly in chat in some condition"""
+        # Not the bot itself
+        if message.author == self.bot.user:
+            return
+        
+        # Not another bot
+        if message.author.bot:
+            return
+
+        # Check if bot mentioned
+        bot_mentioned = False
+        if not message.author.bot:
+            if self.bot.user.mentioned_in(message):
+                bot_mentioned = True
+        
+        # Call chat with AI
+        in_dm = not message.guild
+        in_agent_channel = family_manager.message_in_agent_channel(message)
+        is_member = family_manager.check_member(message.author) or await self.bot.is_owner(message.author)
+        not_prefix = not message.content.startswith('!')
+        condition = (in_dm or in_agent_channel) and not_prefix
+        if condition:
+            if in_dm:
+                if is_member: 
+                    await self.call_chat(message)
+            elif in_agent_channel and bot_mentioned:
+                if is_member:
+                    await self.call_chat(message)
+                else:
+                    await message.reply("Sorry, you are not an member of the family or my owner!")
+            return
+        
+        # Original bot mention reply
+        if bot_mentioned:
+            await message.reply(f"{message.author.mention}, did you just call me?")
+
+    # -- Helpers --
+    async def call_chat(self, message: discord.Message):
+        # Message should not be empty
+        if not message.content:
+            return
+        
+        user = message.author
+        prompt = message.content
+        
+        # Strip bot mentions
+        bot_mention = self.bot.user.mention
+        mention_len = len(bot_mention)
+        if prompt.startswith(bot_mention + ' '):
+            prompt = prompt[mention_len+1:]
+        elif prompt.startswith(bot_mention):
+            prompt = prompt[mention_len:]
+        if prompt == "":
+            return
+        
+        async with message.channel.typing():
+            response_text = await GeminiAI.get_response(user, prompt)
+            response_text += f"\n\n-# Powered by `{GeminiAI.get_user_model_name(user.name)}`"
+            await message.reply(response_text)
+    
+    # --- App commands ---
+    # -- Agent Target Channel --
+    @app_commands.command(name="set_agent_target_channel", description="Set a channel for the AI agent in your guild")
+    @helper.maybe_guilds
+    @app_commands.guild_only()
+    @helper.bot_in_guild()
+    async def set_agent_target_channel(self, interaction: discord.Interaction):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        await interaction.response.defer()
+        
+        # Check admin
+        if not interaction.user.guild_permissions.administrator:
+            await interaction.followup.send("You must be an admin to run this command", ephemeral=True) # sent only to the user
+            return
+        
+        guild_id = interaction.guild_id
+        channel_id = interaction.channel_id
+        if not family_manager.agent_channel_id_map.get(guild_id):
+            await family_manager.set_agent_target_channel(guild_id, channel_id)
+            await interaction.followup.send("Now the AI agent will response message in this channel of the server!")
+        else:
+            await interaction.followup.send("Agent channel in this server has already been set!")
+    
+    @app_commands.command(name="check_agent_target_channel", description="Check if a channel in a server is the agent target channel")
+    @app_commands.guild_only()
+    @helper.maybe_guilds
+    @helper.bot_in_guild()
+    async def check_agent_target_channel(self, interaction: discord.Interaction):
+        guild_id = interaction.guild_id
+        channel_id = interaction.channel_id
+        target_channel_id = family_manager.agent_channel_id_map.get(guild_id)
+        if target_channel_id:
+            if channel_id == target_channel_id:
+                await interaction.response.send_message("Yes, this is the target agent channel of this server!")
+            else:
+                await interaction.response.send_message("No, this is not the target agent channel of this server!")
+        else:
+            await interaction.response.send_message("The agent target channel of the server has not been set yet!")
+    
+    # -- Get chat history --
     @app_commands.command(name="get_chat_history", description="Get chat history with Gemini AI as a file or text")
     @app_commands.describe(user="Target user to view history for", 
                            export_format="Choose export format: JSON data or Readable Markdown text")
@@ -90,6 +192,7 @@ class AICog(commands.Cog):
             discord_file = discord.File(fp=file_buffer, filename=file_name)
             await interaction.followup.send(output_text, file=discord_file)
     
+    # -- Engage in chat --
     @app_commands.command(name="chat", description="Chat with Gemini AI")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
@@ -97,6 +200,15 @@ class AICog(commands.Cog):
         """Command to chat with the AI"""
         # Acknowledge the interaction first as AI might take time
         await interaction.response.defer()
+        
+        # Check member or owner
+        requester = interaction.user
+        is_owner = await self.bot.is_owner(requester)
+        is_member = family_manager.check_member(requester) or is_owner
+        is_checking_others = (user is not None) and (user != requester)
+        if is_checking_others and not(is_member):
+            await interaction.followup.send(f"{requester.mention}, you have to be a family member or my owner to engage in chat with the AI Agent!")
+            return
         
         user_id = str(interaction.user.id)
         user = interaction.user
@@ -120,6 +232,15 @@ class AICog(commands.Cog):
         """
         # Defer the interaction immediately to prevent timeout
         await interaction.response.defer(thinking=True)
+        
+        # Check member or owner
+        requester = interaction.user
+        is_owner = await self.bot.is_owner(requester)
+        is_member = family_manager.check_member(requester) or is_owner
+        is_checking_others = (user is not None) and (user != requester)
+        if is_checking_others and not(is_member):
+            await interaction.followup.send(f"{requester.mention}, you have to be a family member or my owner to engage in chat with the AI Agent!")
+            return
         
         user = interaction.user
         Logger.info(f"AI Stream Request | User: {user.name} | Prompt: {prompt[:30]}...")

@@ -34,8 +34,10 @@ from gspread import Spreadsheet, Worksheet
 from src.core.managers import SpreadManager
 
 class FamilyManager():
+    # Spreads
     spread_manager: SpreadManager
-    spreadsheet_name: str | None
+    gemini_spreadsheet_name: str | None
+    family_spreadsheet_name: str | None
 
     # Bot
     bot: BotEngine | None
@@ -55,12 +57,14 @@ class FamilyManager():
     family_member_datas: list[MemberData]
     family_member_data_map: dict[int, MemberData] # {ID, data}
     role_name_member_map: dict[str, User | Member] # {role, User | Member}
+    member_id_role_name_map: dict[int, str]
     
     def __init__(self, spread_manager: SpreadManager):
         self.spread_manager = spread_manager
         # Please ensure that the correct spreadsheet name is entered in the environmental variables or here.
-        self.spreadsheet_name = GEMINI_SPREADSHEET_NAME
-
+        self.gemini_spreadsheet_name = GEMINI_SPREADSHEET_NAME
+        self.family_spreadsheet_name = FAMILY_SPREADSHEET_NAME
+        
         # Bot
         self.bot = None
         
@@ -80,6 +84,7 @@ class FamilyManager():
         self.family_member_datas = []
         self.family_member_data_map = {}
         self.role_name_member_map = {}
+        self.member_id_role_name_map = {}
         
         # -- Target Channel IDs --
         self.agent_channel_id_map = {}
@@ -170,6 +175,29 @@ class FamilyManager():
             await self.bot.report_to_owner(issue_text)
 
     # --- Member Helpers ---
+    def get_role_display_name_map(self) -> dict[str, dict[str, str]]:
+        """Get the mapping of family role and member display name"""
+        self.member_id_role_name_map: dict[int, str] = {}
+        for id, member_dat in self.family_member_data_map.items():
+            role = member_dat["role"]
+            self.member_id_role_name_map[id] = role
+        
+        role_display_name_map: dict[str, dict[str, str]] = {}
+        
+        # Update member display name
+        for id, role in self.member_id_role_name_map.items():
+            member = self.bot.get_user(id)
+            if member:
+                self.role_name_member_map[role] = member
+                self.family_member_data_map[id]["display_name"] = member.display_name
+        
+        for role, member in self.role_name_member_map.items():
+            family_member_dat = {}
+            family_member_dat["name"] = member.display_name
+            family_member_dat["mention"] = member.mention
+            role_display_name_map[role] = family_member_dat
+        return role_display_name_map
+
     def check_role_exists(self, role: str) -> bool:
         """Check if a role name exists"""
         return role in self.family_member_roles
@@ -258,7 +286,11 @@ class FamilyManager():
     async def read_all_grocery_from_spread(self) -> list[Grocery]:
         """Read all grocery from spread and return the spread rows"""
         sheet = await self.get_grocery_work_sheet()
+        if not sheet:
+            return []
+        
         grocery_dats = await self.spread_manager.sheet_get_all_records(sheet)
+        
         return grocery_dats
     
     async def save_all_grocery_to_spread(self) -> bool:
@@ -422,24 +454,48 @@ class FamilyManager():
         return code
     
     # --- Spread Helpers ---
+    def sync_get_or_create_gemini_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
+        """Get or create gemini worksheet (sync)"""
+        if not self.spread_manager.client:
+            return None
+        
+        return self.spread_manager.sync_get_or_create_worksheet(self.gemini_spreadsheet_name, worksheet_name, headers)
+        
+    async def get_or_create_gemini_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
+        """Get or create gemini worksheet"""
+        if not self.spread_manager.client:
+            return None
+        
+        return await self.spread_manager.get_or_create_worksheet(self.gemini_spreadsheet_name, worksheet_name, headers)
+    
     def sync_get_or_create_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
         """Get or create a worksheet (sync)"""
         if not self.spread_manager.client:
             return None
         
-        return self.spread_manager.sync_get_or_create_worksheet(self.spreadsheet_name, worksheet_name, headers)
+        return self.spread_manager.sync_get_or_create_worksheet(self.family_spreadsheet_name, worksheet_name, headers)
     
     async def get_or_create_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
         """Get or create worksheet"""
         if not self.spread_manager.client:
             return None
         
-        return await self.spread_manager.get_or_create_worksheet(self.spreadsheet_name, worksheet_name, headers)
+        return await self.spread_manager.get_or_create_worksheet(self.family_spreadsheet_name, worksheet_name, headers)
     
+    def sync_get_channel_work_sheet(self) -> Worksheet:
+        worksheet_name = "agent_channel_map"
+        headers = ["guild_id", "channel_id"]
+        return self.sync_get_or_create_gemini_worksheet(worksheet_name, headers)
+        
+    async def get_channel_work_sheet(self) -> Worksheet:
+        worksheet_name = "agent_channel_map"
+        headers = ["guild_id", "channel_id"]
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+        
     def sync_get_grocery_work_sheet(self) -> Worksheet:
         worksheet_name = "groceries-data"
         headers = typed_dict_get_keys(Grocery)
-        return self.sync_get_or_create_worksheet(worksheet_name, headers)
+        return self.sync_get_or_create_gemini_worksheet(worksheet_name, headers)
     
     async def get_grocery_work_sheet(self) -> Worksheet:
         worksheet_name = "groceries-data"
@@ -454,14 +510,4 @@ class FamilyManager():
     async def get_member_work_sheet(self) -> Worksheet:
         worksheet_name = "family-members-data"
         headers = typed_dict_get_keys(MemberData)
-        return await self.get_or_create_worksheet(worksheet_name, headers)
-        
-    def sync_get_channel_work_sheet(self) -> Worksheet:
-        worksheet_name = "agent_channel_map"
-        headers = ["guild_id", "channel_id"]
-        return self.sync_get_or_create_worksheet(worksheet_name, headers)
-        
-    async def get_channel_work_sheet(self) -> Worksheet:
-        worksheet_name = "agent_channel_map"
-        headers = ["guild_id", "channel_id"]
         return await self.get_or_create_worksheet(worksheet_name, headers)

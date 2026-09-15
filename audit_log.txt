@@ -165,4 +165,15 @@
              src.utils.count_lock: CountLock
              === Git commited and pushed ===
 
+[2026/09/14] family_manager: get_role_display_name_map()
+             gemini: now only family members and owner can engage in chat with the AI Agent
+
+             family, gemini: Moved on_message call_chat from family to gemini
+             family, gemini: Moved app commands 'set_agent_target_channel' and 'check_agent_target_channel' from family to gemini
+             greetings, gemini: Moved bot mention reply from greetings to gemini, and only bot-mentioned messages in agent channels will be replied by the AI
+             family: added save_groceries_task to auto save groceries to spread
+[2026/09/15] api, family_manager: seperate gemini data and family data to different spreads
+             family_manager: get_role_display_name_map() added "mention" in map
+             === Git commited and pushed ===
+
              abcdefghijklmnopqrstuvwxyz

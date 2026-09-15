@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import discord
-from discord.ext import commands
+from discord.ext import commands, tasks
 from discord import app_commands
 from typing import Optional
 
@@ -33,42 +33,45 @@ class FamilyCog(commands.Cog):
 
     def __init__(self, bot: commands.Bot):
         self.bot = bot
+        
+        # -- Start Background Tasks --
+        self.save_groceries_task.start()
     
-    # --- Events ---
-    @commands.Cog.listener()
-    async def on_message(self, message: discord.Message):
-        """Use gemini API directly in chat in some condition"""
-        # Not the bot itself
-        if message.author == self.bot.user:
+    # --- Background tasks ---
+    def cog_unload(self):
+        # Stop the task if the Cog is unloaded to prevent memory leaks
+        self.save_groceries_task.cancel()
+    
+    @tasks.loop(minutes=1.0)
+    async def save_groceries_task(self):
+        # Check if grocery is updated
+        if not family_manager.grocery_updated:
             return
+        Logger.info("Groceries updated, auto saving to spread:")
         
-        # Not another bot
-        if message.author.bot:
-            return
-
-        in_dm = not message.guild
-        in_agent_channel = family_manager.message_in_agent_channel(message)
-        is_member = family_manager.check_member(message.author) or await self.bot.is_owner(message.author)
-        not_prefix = not message.content.startswith('!')
-        condition = (in_dm or in_agent_channel) and not_prefix
-        if condition:
-            if is_member:
-                await self.call_chat(message)
-            elif in_agent_channel:
-                await message.reply("Sorry, you are not an member of the family or my owner!")
-
-    # -- Helpers --
-    async def call_chat(self, message: discord.Message):
-        # Message should not be empty
-        if not message.content:
-            return
+        saved = False
+        succeed = False
+        try:
+            saved = await family_manager.save_all_grocery_to_spread()
+            succeed = True
+        except Exception as error:
+            Logger.warning(f"Error saving grocery to spread: {error}")
+            Logger.warning(f"{error.__class__.__name__}: {error}")
         
-        user = message.author
-        prompt = message.content
-        async with message.channel.typing():
-            response_text = await GeminiAI.get_response(user, prompt)
-            response_text += f"\n\n-# Powered by `{GeminiAI.get_user_model_name(user.name)}`"
-            await message.reply(response_text)
+        if succeed:
+            if saved:
+                Logger.info("Grocery succeeded saved to spread!")
+            else:
+                Logger.info("Already up to date, nothing to be saved!")
+        else:
+            Logger.warning("Failed to save grocery to spread!")
+    
+    @save_groceries_task.before_loop
+    async def before_my_task(self):
+        # Very important: Wait until the bot is logged in before starting
+        Logger.info("Grocery task waiting for ready!")
+        await self.bot.wait_until_ready()
+        Logger.info("Ready for grocery task!")
     
     # --- App commands --
     # -- Member --
@@ -162,6 +165,7 @@ class FamilyCog(commands.Cog):
     
     @app_commands.command(name="check_family_member", description="Check if a user is a family member")
     @app_commands.describe(user="The user you want to check")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def check_family_member(self, interaction: discord.Interaction, user: discord.User):
         in_guild = interaction.guild is not None
@@ -176,7 +180,7 @@ class FamilyCog(commands.Cog):
             await interaction.followup.send("No, you are not a family member or my owner!")
             return
         
-        # Check if the user to add is already a member
+        # Check if the user to check is a member
         user_is_member = family_manager.check_member(user)
         if user_is_member:
             member_dat = family_manager.get_member_data_by_id(user.id)
@@ -188,43 +192,31 @@ class FamilyCog(commands.Cog):
         else:
             await interaction.followup.send(f"No, {user.mention} is not an family member!")
 
-    # -- Agent Target Channel --
-    @app_commands.command(name="set_agent_target_channel", description="Set a channel for the AI agent in your guild")
+    @app_commands.command(name="member_role_name_map", description="Get the mapping of member display names and roles")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
-    @app_commands.guild_only()
-    @helper.bot_in_guild()
-    async def set_agent_target_channel(self, interaction: discord.Interaction):
-        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
-        await interaction.response.defer()
+    async def get_member_name_role_map(self, interaction: discord.Interaction):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
         
-        # Check admin
-        if not interaction.user.guild_permissions.administrator:
-            await interaction.followup.send("You must be an admin to run this command", ephemeral=True) # sent only to the user
+        # Check owner or family member
+        requester = interaction.user
+        is_owner = await self.bot.is_owner(requester)
+        is_member = family_manager.check_member(requester)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
             return
-        
-        guild_id = interaction.guild_id
-        channel_id = interaction.channel_id
-        if not family_manager.agent_channel_id_map.get(guild_id):
-            await family_manager.set_agent_target_channel(guild_id, channel_id)
-            await interaction.followup.send("Now the AI agent will response message in this channel of the server!")
-        else:
-            await interaction.followup.send("Agent channel in this server has already been set!")
-    
-    @app_commands.command(name="check_agent_target_channel", description="Check if a channel in a server is the agent target channel")
-    @app_commands.guild_only()
-    @helper.maybe_guilds
-    @helper.bot_in_guild()
-    async def check_agent_target_channel(self, interaction: discord.Interaction):
-        guild_id = interaction.guild_id
-        channel_id = interaction.channel_id
-        target_channel_id = family_manager.agent_channel_id_map.get(guild_id)
-        if target_channel_id:
-            if channel_id == target_channel_id:
-                await interaction.response.send_message("Yes, this is the target agent channel of this server!")
-            else:
-                await interaction.response.send_message("No, this is not the target agent channel of this server!")
-        else:
-            await interaction.response.send_message("The agent target channel of the server has not been set yet!")
+        requester_member_dat = family_manager.get_member_data_by_id(requester.id)
+        requester_role = requester_member_dat.get("role") or "Owner"
+
+        # Get the member role name map
+        member_role_name_map = family_manager.get_role_display_name_map()
+        map_str = json.dumps(member_role_name_map, indent=2, ensure_ascii=False)
+        output_text = f"{requester.mention}, member **{requester_role}** of the family, here is the family role display name map:"
+        output_text += f"```json\n{map_str}\n```"
+        await interaction.followup.send(output_text)
     
     # -- Groceries --
     @app_commands.command(name="check_groceries", description="Check all the groceries the AI Agent recorded")

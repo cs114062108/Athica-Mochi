@@ -243,7 +243,6 @@ log-SYMEOWDUDU.txt
 exercise/
 
 # temp
-cog_temp/
 maintemp.py
 
 # youtube
@@ -261,6 +260,10 @@ any.wav
 sunny.wav
 
 # -- Temp --
+# Cogs
+cog_temp/
+tool_temp/
+
 # Audio Cog
 voice.py
 

@@ -36,10 +36,6 @@ class Greetings(commands.Cog):
     async def on_message(self, message: discord.Message):
         if message.author == self.bot.user:
             return
-        
-        if not message.author.bot:
-            if self.bot.user.mentioned_in(message):
-                await message.reply(f"{message.author.mention}, did you just call me?")
     
     # --- Prefix Commands ---
     @commands.command()

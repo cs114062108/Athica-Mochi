@@ -177,9 +177,9 @@ class BotEngine(commands.Bot):
                 Logger.info("On cloud, sync global slash commands")
                 global_slash = await self.tree.sync()
                 global_slash_cnt = len(global_slash)
-                print("-----------------------------------------------")
+                print("--------------------------------------------------------------------------")
                 Logger.info(f"Synced all {global_slash_cnt} global slash commands")
-                print("-----------------------------------------------")
+                print("--------------------------------------------------------------------------")
             
             # list owner test
             print("Owner ids:")

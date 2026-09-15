@@ -42,6 +42,7 @@ class GeminiService:
     """
     # Models
     models: dict[str, GenerativeModel] # {model_name: model_instance}
+    no_tool_models: dict[str, GenerativeModel]
     model_names: list[str]
     model_name: str
     model_index: int
@@ -90,12 +91,6 @@ class GeminiService:
         self.bot = None
 
         # Candidate models available for switching
-        model_names = [
-            "gemini-3.7-flash",
-            "gemini-3.6-flash",
-            "gemini-3.5-flash"
-        ]
-        
         self.model_names = BotInfo.gemini_model_names
         
         # User display names
@@ -125,6 +120,7 @@ class GeminiService:
         self.user_prev_model_names = {}
 
         self.models = {}
+        self.no_tool_models = {}
         try:
             genai.configure(api_key=self.api_key)
             
@@ -136,16 +132,17 @@ class GeminiService:
         except Exception as e:
             Logger.error(f"Failed to initialize Gemini SDK: {e}")
 
-    def _create_model_instance(self, model_name: str) -> GenerativeModel | None:
+    def _create_model_instance(self, model_name: str, has_tools: bool = True) -> GenerativeModel | None:
         """Helper method to construct a GenerativeModel with shared configurations."""
+        tools = self.tools if has_tools else None 
         try:
             model_inst = genai.GenerativeModel(
                 model_name=model_name,
                 generation_config=self.generation_config,
                 system_instruction=self.instruction,
-                tools=self.tools
+                tools=tools
             )
-            Logger.info(f"Gemini model [{model_name}] instance created successfully.")
+            Logger.info(f"Gemini model [{model_name}] instance{" with no tools" if not has_tools else ""} created successfully.")
             return model_inst
         except Exception as err:
             Logger.warning(f"Failed to create Gemini model [{model_name}].")

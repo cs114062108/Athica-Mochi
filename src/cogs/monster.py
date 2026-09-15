@@ -342,7 +342,7 @@ class MonsterCog(commands.Cog):
     @wild_monster_task.before_loop
     async def before_my_task(self):
         # Very important: Wait until the bot is logged in before starting
-        Logger.info("Task waiting for ready!")
+        Logger.info("Monster task waiting for ready!")
         await self.bot.wait_until_ready()
         Logger.info("Ready for monster task!")
     
