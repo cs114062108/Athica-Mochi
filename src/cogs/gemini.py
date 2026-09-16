@@ -135,6 +135,45 @@ class AICog(commands.Cog):
         else:
             await interaction.response.send_message("The agent target channel of the server has not been set yet!")
     
+    # -- Set global model --
+    async def model_auto_complete(self, interaction: discord.Interaction, current: str):
+        # Filter the list based on what the user has typed so far (current)
+        return [
+            app_commands.Choice(name=model_name, value=model_name)
+            for model_name in GeminiAI.model_names if current.lower() in model_name.lower()
+        ][:25] # Always slice to 25!
+    
+    @app_commands.command(name="set_global_model", description="Set the global model")
+    @app_commands.describe(model_name="The name of the model")
+    @app_commands.autocomplete(model_name=model_auto_complete)
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    async def set_global_model(self, interaction: discord.Interaction, model_name: str):
+        # Acknowledge that a message should be sent later (ignore the default 3 seconds)
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+        
+        # Check member or owner
+        requester = interaction.user
+        is_owner = await self.bot.is_owner(requester)
+        is_member = family_manager.check_member(requester) or is_owner
+        if not(is_member):
+            await interaction.followup.send(f"{requester.mention}, you have to be a family member or my owner to set global model!")
+            return
+        
+        # Set global model
+        prev_model_name = GeminiAI.model_name
+        if prev_model_name == model_name:
+            await interaction.followup.send(f"The current global model is already `{model_name}`!")
+            return
+        succeed = GeminiAI.set_global_model(model_name)
+        if succeed:
+            await GeminiAI.report_to_owner(f"The global model is switched from '{prev_model_name}' to '{model_name}'!")
+            await interaction.followup.send(f"The global model is switched from `{prev_model_name}` to `{model_name}`!")
+        else:
+            await interaction.followup.send(f"There is no such model named `{model_name}`!")
+    
     # -- Get chat history --
     @app_commands.command(name="get_chat_history", description="Get chat history with Gemini AI as a file or text")
     @app_commands.describe(user="Target user to view history for", 

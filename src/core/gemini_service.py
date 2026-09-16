@@ -19,7 +19,7 @@ from src.core.services import spread_manager, family_manager
 
 # Chat History
 from src.utils import ChatHistoryData
-from .gemini_helper import format_chat_history_readable
+from .gemini_helper import format_chat_history_readable, parse_quota_error
 
 # Bot
 from typing import TYPE_CHECKING
@@ -364,7 +364,7 @@ class GeminiService:
         
         return self.chat_sessions[user_name]
 
-    async def rate_limit_switch_global_model(self):
+    async def rate_limit_switch_global_model(self, quota_id: str, retry_seconds: int | None):
         prev_model_name = self.model_name
         self.model_index = self.model_names.index(self.model_name)
         model_cnt = len(self.model_names)
@@ -374,7 +374,9 @@ class GeminiService:
             self.model_index = 0
         new_model_name = self.model_names[self.model_index]
         self.set_global_model(new_model_name)
-        log_msg = f"🪫 Model [{prev_model_name}] got rate limited, switching model to [{new_model_name}]"
+        log_msg = f"🪫 Model [{prev_model_name}] got rate limited, switching model to [{new_model_name}]\n"
+        log_msg += f"\nQuota id: {quota_id}\n"
+        log_msg += f"Retry secondes: {retry_seconds}"
         Logger.info(log_msg)
         await self.report_to_owner(log_msg)
 
@@ -402,7 +404,7 @@ class GeminiService:
         Logger.info(f"Global model changed to [{new_model_name}]")
         for user_name in self.user_model_names:
             self.user_model_names[user_name] = self.model_name
-        return
+        return True
 
     def set_global_default_model(self, new_model_name: str) -> bool:
         """
@@ -437,6 +439,8 @@ class GeminiService:
         else:
             display_name_text = ""
         
+        Logger.info(f"AI Request | User: {user_name} | Prompt: {prompt[:30]}...")
+        
         try:
             # Initialize or retrieve the chat session for this specific user
             chat = self.get_chat_session(user)
@@ -464,30 +468,35 @@ class GeminiService:
             else:
                 return "❌ AI returned an empty response."
             
-        except Exception as e:
+        except Exception as err:
             # Handle specific error cases (like safety filters or API limits)
             rate_limited = False
-            error_msg = str(e)
+            error_msg = str(err)
             if "429" in error_msg:
                 error_msg = "\n" + error_msg
 
-            Logger.warning(f"Gemini API Error: {e.__class__.__name__}")
+            Logger.warning(f"Gemini API Error: {err.__class__.__name__}")
             Logger.warning(f"Gemini API Error: {error_msg}")
             
             # Handle 429
             if "429" in error_msg:
-                log_text = f"🪫 Rate limit hit (429) for model '{self.model_name}'. Please try later"
+                quota_info = parse_quota_error(error_msg)
+                quota_id = quota_info["quota_id"]
+                retry_seconds = quota_info["retry_seconds"]
+                log_text = f"🪫 Rate limit hit (429) for model '{self.model_name}'. Please try later.\n"
+                log_text += f"* quota_id: `{quota_id}`\n"
+                log_text += f"* retry_seconds: `{retry_seconds}`"
                 Logger.warning(log_text)
-                await self.rate_limit_switch_global_model()
+                await self.rate_limit_switch_global_model(quota_id, retry_seconds)
                 return log_text
 
-            issue_text = f"⚠️ User {user.display_name}({user.name}) encountered Gemini API error. Final Error:\n{e}"
+            issue_text = f"⚠️ User {user.display_name}({user.name}) encountered Gemini API error. Final Error:\n{err}"
             Logger.warning(issue_text)
             await self.report_to_owner(issue_text)
             
             # Check for common status codes in the error string
             if "404" in error_msg:
-                issue_text = f"❌ Model not found (404). Please verify the model name '{self.model.model_name}'."
+                issue_text = f"❌ Model not found (404). Please verify the model name '{self.model_name}'."
                 Logger.warning(issue_text)
                 await self.report_to_owner(issue_text)
             if "403" in error_msg:
