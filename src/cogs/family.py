@@ -36,11 +36,13 @@ class FamilyCog(commands.Cog):
         
         # -- Start Background Tasks --
         self.save_groceries_task.start()
+        self.save_notes_task.start()
     
     # --- Background tasks ---
     def cog_unload(self):
         # Stop the task if the Cog is unloaded to prevent memory leaks
         self.save_groceries_task.cancel()
+        self.save_notes_task.cancel()
     
     @tasks.loop(minutes=1.0)
     async def save_groceries_task(self):
@@ -72,6 +74,37 @@ class FamilyCog(commands.Cog):
         Logger.info("Grocery task waiting for ready!")
         await self.bot.wait_until_ready()
         Logger.info("Ready for grocery task!")
+    
+    @tasks.loop(minutes=1.0)
+    async def save_notes_task(self):
+        # Check if notes is updated
+        if not family_manager.notes_updated:
+            return
+        Logger.info("Notes updated, auto saving to spread:")
+        
+        saved = False
+        succeed = False
+        try:
+            saved = await family_manager.save_all_notes_to_spread()
+            succeed = True
+        except Exception as error:
+            Logger.warning(f"Error saving notes to spread: {error}")
+            Logger.warning(f"{error.__class__.__name__}: {error}")
+        
+        if succeed:
+            if saved:
+                Logger.info("Notes succeeded saved to spread!")
+            else:
+                Logger.info("Already up to date, nothing to be saved!")
+        else:
+            Logger.warning("Failed to save notes to spread!")
+    
+    @save_notes_task.before_loop
+    async def before_my_task(self):
+        # Very important: Wait until the bot is logged in before starting
+        Logger.info("Notes task waiting for ready!")
+        await self.bot.wait_until_ready()
+        Logger.info("Ready for notes task!")
     
     # --- App commands --
     # -- Member --
@@ -333,6 +366,7 @@ class FamilyCog(commands.Cog):
             await interaction.followup.send(f"Failed, the item '{item_name}' does not exist!")
     
     @app_commands.command(name="save_groceries_to_spread", description="Save all the groceries to spreadsheet")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def save_groceries_to_spread(self, interaction: discord.Interaction):
         in_guild = interaction.guild is not None
@@ -365,6 +399,7 @@ class FamilyCog(commands.Cog):
             await interaction.followup.send("Failed to save grocery to spread!")
     
     @app_commands.command(name="read_groceries_from_spread", description="Read the grocery datas stored in spreadsheet")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def read_groceries_from_spread(self, interaction: discord.Interaction):
         in_guild = interaction.guild is not None
@@ -389,6 +424,158 @@ class FamilyCog(commands.Cog):
         
         output_text = f"{requester.mention}, member **{member_role}** of the family, here are the grocery datas stored in spreadsheet:\n"
         output_text += f"```json\n{grocery_dats_text}\n```"
+        await interaction.followup.send(output_text)
+    
+    # -- Notes --
+    @app_commands.command(name="add_note", description="Add a note to the data")
+    @app_commands.describe(content="The content of the note")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def add_note(self, interaction: discord.Interaction, content: str):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        update_time = str(interaction.created_at)
+        member = interaction.user
+        member_role = member.display_name
+        if is_member:
+            member_dat = family_manager.get_member_data_by_id(member.id)
+            member_role = member_dat["role"]
+        
+        note = family_manager.add_note(name=member_role, content=content)
+        note_str = json.dumps(note, indent=2, ensure_ascii=False)
+        await interaction.followup.send(f"Added note:\n" + f"```json\n{note_str}\n```")
+    
+    @app_commands.command(name="edit_last_note", description="Edit the last note written")
+    @app_commands.describe(content="The content of the note")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def edit_last_note(self, interaction: discord.Interaction, content: str):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        update_time = str(interaction.created_at)
+        member = interaction.user
+        member_role = member.display_name
+        if is_member:
+            member_dat = family_manager.get_member_data_by_id(member.id)
+            member_role = member_dat["role"]
+        
+        note = {"name": member_role, "content": content}
+        note_str = json.dumps(note, indent=2, ensure_ascii=False)
+        succeed, prev_note = family_manager.edit_last_note(name=member_role, content=content)
+        prev_note_str = json.dumps(prev_note, indent=2, ensure_ascii=False) if prev_note else ""
+        if succeed:
+            await interaction.followup.send(
+                f"Succeeded, you ({member_role}) have edited the previous last note" + "\n"
+                f"* Previous:\n" + f"```json\n{prev_note_str}```" + "\n"
+                f"* Current:\n" + f"```json\n{note_str}```"
+            )
+        else:
+            if prev_note is None:
+                await interaction.followup.send(f"Failed, there are no previous notes!")
+            else:
+                await interaction.followup.send(f"Failed, the last note is not updated!\n" + f"```json\n{note_str}```")
+    
+    @app_commands.command(name="check_notes", description="Check all the notes written to the data")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def check_notes(self, interaction: discord.Interaction):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+
+        notes = family_manager.notes
+        notes_text = json.dumps(notes, indent=2, ensure_ascii=False)
+        output_text = "All notes recorded by Gemini AI:\n"
+        output_text += f"```json\n{notes_text}\n```"
+        await interaction.followup.send(output_text)
+    
+    @app_commands.command(name="save_notes_to_spread", description="Save all the notes written in the data to spreadsheet")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def save_notes_to_spread(self, interaction: discord.Interaction):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+        
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        saved = False
+        succeed = False
+        try:
+            saved = await family_manager.save_all_notes_to_spread()
+            succeed = True
+        except Exception as error:
+            Logger.warning(f"Error saving notes to spread: {error}")
+            Logger.warning(f"{error.__class__.__name__}: {error}")
+        
+        if succeed:
+            if saved:
+                await interaction.followup.send("Notes succeeded saved to spread!")
+            else:
+                await interaction.followup.send("Already up to date, nothing to be saved!")
+        else:
+            await interaction.followup.send("Failed to save notes to spread!")
+    
+    @app_commands.command(name="read_notes_from_spread", description="Read all the notes written in the spreadsheet")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def read_notes_from_spread(self, interaction: discord.Interaction):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+        
+        # Check owner or family member
+        requester = interaction.user
+        is_owner = await self.bot.is_owner(requester)
+        is_member = family_manager.check_member(requester)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        member_dat = family_manager.get_member_data_by_id(requester.id)
+        member_role = member_dat["role"]
+        
+        # Get grocey data
+        notes_dat = await family_manager.read_all_notes_from_spread()
+        notes_dat_text = json.dumps(notes_dat, indent=2, ensure_ascii=False)
+        
+        output_text = f"{requester.mention}, member **{member_role}** of the family, here are the notes written in spreadsheet:\n"
+        output_text += f"```json\n{notes_dat_text}\n```"
         await interaction.followup.send(output_text)
 
 

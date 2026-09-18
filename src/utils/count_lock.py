@@ -1,6 +1,9 @@
 from __future__ import annotations
 import asyncio
-from typing import TypedDict
+from typing import TypedDict, TypeVar, Coroutine, Any
+import inspect
+
+_RT = TypeVar('_RT')
 
 class QueueFullError(Exception):
     """Raised when the task waiting queue exceeds max_que capacity."""
@@ -60,3 +63,24 @@ class CountLock():
         # Release the slot so the next waiting task can proceed
         if self._semaphore is not None:
             self._semaphore.release()
+
+
+def with_lock(lock: CountLock):
+    if not isinstance(lock, CountLock):
+        raise TypeError("lock must be inherited from CountLock")
+    
+    def decorator(func: Coroutine[Any, Any, _RT]):
+        if not inspect.iscoroutinefunction(func):
+            raise TypeError("task function must be a coroutine function")
+        
+        async def enchanced_func(*args, **kwargs) -> _RT | None:
+            try:
+                async with lock:
+                    result = await func(*args, **kwargs)
+                return result
+            except QueueFullError as e:
+                print(f"[TASK] The task is blocked: {e}!")
+        
+        return enchanced_func
+    
+    return decorator

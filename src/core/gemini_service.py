@@ -454,7 +454,15 @@ class GeminiService:
             send_func = functools.partial(chat.send_message, display_name_text+prompt)
             
             # Executing the synchronous SDK call without blocking the Discord heart-beat
-            response = await loop.run_in_executor(None, send_func)
+            try:
+                # Limit the entire request (including SDK automatic retries) to a maximum execution time of 120 seconds.
+                response = await asyncio.wait_for(
+                    chat.send_message_async(display_name_text+prompt),
+                    timeout=180.0
+                )
+            except asyncio.TimeoutError:
+                Logger.warning(f"Gemini API timeout for user {user.name} (Possible 503 or server queue)")
+                return "⚠️ The Google AI server is currently busy (request timed out); please try again later."
 
             fn_call = response.candidates[0].content.parts[0].function_call
             if fn_call:

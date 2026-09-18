@@ -97,7 +97,47 @@ class Help(commands.Cog):
                 self.categories[cog_name] = []
             self.categories[cog_name].append(cmd_entry)
     
-    async def cat_autocomplete(
+    def _create_base_embed(self, category_filter: Optional[str] = None) -> discord.Embed:
+        """Create the base structure for the Embed."""
+        partial = "part of " if category_filter else ""
+        embed = discord.Embed(
+            title="📖 Robot Instruction Description Menu",
+            description=f"The following are {partial}all of the currently registered forward slash commands, the system will update automatically:",
+            color=0x3498db
+        )
+        bot_user = self.bot.user
+        if bot_user and bot_user.avatar:
+            embed.set_thumbnail(url=bot_user.avatar.url)
+        if bot_user:
+            embed.set_author(name=bot_user.display_name, icon_url=bot_user.display_avatar)
+        return embed
+    
+    def _chunk_category_entries(self, cmd_list: list[str], max_len: int = 950) -> list[str]:
+        """
+        Chunk command entries inside a single category into strings under max_len 
+        characters (default 950 to leave safety margin), preventing Field Value from exceeding 1024 limit.
+        """
+        chunks = []
+        current_chunk = []
+        current_length = 0
+
+        for entry in cmd_list:
+            # Entry length + newline character length
+            entry_len = len(entry) + 1
+            if current_length + entry_len > max_len:
+                chunks.append("\n".join(current_chunk))
+                current_chunk = [entry]
+                current_length = entry_len
+            else:
+                current_chunk.append(entry)
+                current_length += entry_len
+        
+        if current_chunk:
+            chunks.append("\n".join(current_chunk))
+            
+        return chunks
+    
+    async def category_autocomplete(
         self, 
         interaction: discord.Interaction, 
         current: str
@@ -120,68 +160,73 @@ class Help(commands.Cog):
     
     @app_commands.command(name="help", description="List all app commands [help]")
     @app_commands.describe(category="The category of commands")
-    @app_commands.autocomplete(category=cat_autocomplete)
+    @app_commands.autocomplete(category=category_autocomplete)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def help(self, interaction: discord.Interaction, category: Optional[str] = None):
         """
         Displays categorized commands.
         If a command ID is in cache, it uses the clickable mention format </name:id>.
+        Handles single category length & total embed length limits safely.
         """
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
-        
-        # Establishing the Embed
-        if category:
-            partial = "part of "
-        else:
-            partial = ""
-        embed = discord.Embed(
-            title="📖 Robot Instruction Description Menu",
-            description=f"The following are {partial}all of the currently registered forward slash commands, the system will update automatically:",
-            color=0x3498db  # blue
-        )
-
-        bot_user = self.bot.user
-        if bot_user.avatar:
-            embed.set_thumbnail(url=self.bot.user.avatar.url)
-
-        embed.set_author(name=bot_user.display_name, icon_url=bot_user.display_avatar)
-        
         await self.get_command_categories()
-
-        # Boom duh
-        """
-        for cat_name, cmd_list in categories.items():
-            categories[cat_name] = cmd_list[:5]
-        """
+        
+        # Establishing the Embeds
+        embeds: list[discord.Embed] = []
+        current_embed = self._create_base_embed(category)
+        
+        # Calculate current Embed base character count (title + description)
+        current_char_count = len(current_embed.title or "") + len(current_embed.description or "")
         
         cat_cmd_count = 0
+        
         # 3. Add the categorized data to the Embed Field
         for cat_name, cmd_list in self.categories.items():
-            # Filter category
             if category and (cat_name != category):
                 continue
-            
-            if category:
-                cat_cmd_count += len(cmd_list)
-            
-            embed.add_field(
-                name=cat_name,
-                value="\n".join(cmd_list),
-                inline=False
-            )
-        
-        cmd_count = len(self.all_commands)
-        
-        if category:
-            count_text = f"{cat_cmd_count}/{cmd_count}"
-        else:
-            count_text = f"{cmd_count}"
-        
-        embed.set_footer(text=f"Requester: {interaction.user.display_name} | Total {count_text} commands", icon_url=interaction.user.display_avatar.url)
 
-        await interaction.followup.send(embed=embed)
+            cat_cmd_count += len(cmd_list)
+
+            # 1. Chunk entries per category to prevent field length overflow
+            val_chunks = self._chunk_category_entries(cmd_list, max_len=950)
+
+            for idx, chunk_value in enumerate(val_chunks):
+                field_name = cat_name if idx == 0 else f"{cat_name} (Cont.)"
+                field_len = len(field_name) + len(chunk_value)
+
+                # 2. Check if Discord single Embed limits are exceeded (max 25 fields or total chars near 5500)
+                if len(current_embed.fields) >= 24 or (current_char_count + field_len > 5500):
+                    embeds.append(current_embed)
+                    current_embed = self._create_base_embed(category)
+                    current_char_count = len(current_embed.title or "") + len(current_embed.description or "")
+
+                current_embed.add_field(
+                    name=field_name,
+                    value=chunk_value,
+                    inline=False
+                )
+                current_char_count += field_len
+
+        # Append the remaining current embed to list
+        if current_embed.fields or not embeds:
+            embeds.append(current_embed)
+
+        # Configure page numbering and footer info
+        cmd_count = len(self.all_commands)
+        count_text = f"{cat_cmd_count}/{cmd_count}" if category else f"{cmd_count}"
+        total_pages = len(embeds)
+
+        for i, emb in enumerate(embeds):
+            page_info = f" | Page {i+1}/{total_pages}" if total_pages > 1 else ""
+            emb.set_footer(
+                text=f"Requester: {interaction.user.display_name} | Total {count_text} commands{page_info}",
+                icon_url=interaction.user.display_avatar.url
+            )
+
+        # Send all chunked embeds at once (Discord supports sending up to 10 embeds per message)
+        await interaction.followup.send(embeds=embeds[:10])
 
 
 async def setup(bot: commands.Bot):

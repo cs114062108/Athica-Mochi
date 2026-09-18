@@ -48,6 +48,10 @@ class FamilyManager():
     # Groceries
     grocery_dict: defaultdict[str, Grocery]
     grocery_updated: bool
+    
+    # Notes
+    notes: list[dict[str, str]]
+    notes_updated: bool
 
     # --- Family members ---
     family_members: list[User | Member]
@@ -75,6 +79,10 @@ class FamilyManager():
         
         self.grocery_dict = defaultdict(get_default_grocery)
         self.grocery_updated = False
+        
+        # Notes
+        self.notes = []
+        self.notes_updated = False
 
         # --- Family members ---
         self.family_members = []
@@ -93,7 +101,8 @@ class FamilyManager():
         tasks_to_setup = [
             self.load_in_all_agent_channel_from_spread(),     # Target Channel IDs
             self.load_in_all_member_from_spread(),            # Member IDs
-            self.load_in_all_grocery_from_spread()            # Grocery data
+            self.load_in_all_grocery_from_spread(),           # Grocery data
+            self.load_in_all_notes_from_spread()              # Notes data
         ]
         
         await asyncio.gather(*tasks_to_setup)
@@ -137,6 +146,16 @@ class FamilyManager():
         for grocery_dat in grocery_dats:
             grocery_name = grocery_dat["item_name"]
             self.grocery_dict[grocery_name] = grocery_dat
+    
+    async def load_in_all_notes_from_spread(self):
+        """Load in all notes data from spread and pass into notes"""
+        # --- Notes data ---
+        Logger.info("Loading notes data from spread")
+        notes_dat = await self.read_all_notes_from_spread()
+        if not notes_dat:
+            return
+        
+        self.notes.extend(notes_dat)
     
     async def pass_bot(self, bot: BotEngine):
         """Pass the bot to family_manager, and get the members"""
@@ -282,6 +301,83 @@ class FamilyManager():
             return member_dat.copy()
         return None
     
+    # --- Notes ---
+    async def read_all_notes_from_spread(self) -> list[dict[str, str]]:
+        """Read all notes from spread and return the spread rows"""
+        sheet = await self.get_notes_work_sheet()
+        if not sheet:
+            return []
+        
+        notes_dat = await self.spread_manager.sheet_get_all_records(sheet)
+        
+        return notes_dat
+    
+    async def save_all_notes_to_spread(self) -> bool:
+        """Save all the notes data to spread"""
+        # Check if notes is updated
+        if not self.notes_updated:
+            Logger.info("Nothing changed in notes, don't save to spread")
+            return False
+        Logger.info("Notes updated, saving to spread:")
+        
+        sheet = await self.get_notes_work_sheet()
+        headers = ["name", "content"]
+        
+        # Prepare all current grocery rows
+        rows: list[list] = []
+        for note in self.notes:
+            note_row = [val for key, val in note.items()]
+            rows.append(note_row)
+            
+        # Overwrite worksheet with current state, automatically clearing deleted items
+        await self.spread_manager.sheet_overwrite_all(sheet, headers, rows)
+        
+        # Notes updated
+        self.notes_updated = False
+        
+        return True
+    
+    def add_note(self, name: str, content: str) -> dict[str, str]:
+        note = {"name": name, "content": content}
+        self.notes.append(note)
+        
+        # Notes updated
+        self.notes_updated = True
+        
+        return note
+    
+    def edit_last_note(self, name: str = "", content: str = "") -> tuple[bool, dict[str, str] | None]:
+        """Edit the last note of the note array
+
+        Args:
+            name (str, optional): Name. Defaults to "".
+            content (str, optional): Content. Defaults to "".
+
+        Returns:
+            succeed (bool): True if notes is not empty and the last note is updated
+            note (dict | None): The previous note, is None if there is no previous note
+        """
+        if not self.notes:
+            return (False, None)
+        
+        last_note = self.notes[-1]
+        if not name:
+            name = last_note["name"]
+        if not content:
+            content = last_note["content"]
+        note = {"name": name, "content": content}
+        
+        # Notes updated
+        updated = last_note != note
+        if updated:
+            self.notes_updated = True
+            
+        # Replace the last note
+        if updated:
+            self.notes[-1] = note
+        
+        return (updated, last_note)
+    
     # --- Groceries ---    
     async def read_all_grocery_from_spread(self) -> list[Grocery]:
         """Read all grocery from spread and return the spread rows"""
@@ -299,7 +395,7 @@ class FamilyManager():
         if not self.grocery_updated:
             Logger.info("Nothing changed in grocery, don't save to spread")
             return False
-        Logger.info("Grocery updated saving to spread:")
+        Logger.info("Grocery updated, saving to spread:")
         
         sheet = await self.get_grocery_work_sheet()
         headers = typed_dict_get_keys(Grocery)
@@ -482,6 +578,7 @@ class FamilyManager():
         
         return await self.spread_manager.get_or_create_worksheet(self.family_spreadsheet_name, worksheet_name, headers)
     
+    # -- Agent channel map --
     def sync_get_channel_work_sheet(self) -> Worksheet:
         worksheet_name = "agent_channel_map"
         headers = ["guild_id", "channel_id"]
@@ -491,17 +588,30 @@ class FamilyManager():
         worksheet_name = "agent_channel_map"
         headers = ["guild_id", "channel_id"]
         return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+    
+    # -- Notes --
+    def sync_get_notes_work_sheet(self) -> Worksheet:
+        worksheet_name = "notes-data"
+        headers = ["name", "content"]
+        return self.sync_get_or_create_worksheet(worksheet_name, headers)
         
+    async def get_notes_work_sheet(self) -> Worksheet:
+        worksheet_name = "notes-data"
+        headers = ["name", "content"]
+        return await self.get_or_create_worksheet(worksheet_name, headers)
+    
+    # -- Groceries --
     def sync_get_grocery_work_sheet(self) -> Worksheet:
         worksheet_name = "groceries-data"
         headers = typed_dict_get_keys(Grocery)
-        return self.sync_get_or_create_gemini_worksheet(worksheet_name, headers)
+        return self.sync_get_or_create_worksheet(worksheet_name, headers)
     
     async def get_grocery_work_sheet(self) -> Worksheet:
         worksheet_name = "groceries-data"
         headers = typed_dict_get_keys(Grocery)
         return await self.get_or_create_worksheet(worksheet_name, headers)
     
+    # -- Family Members --
     def sync_get_member_work_sheet(self) -> Worksheet:
         worksheet_name = "family-members-data"
         headers = typed_dict_get_keys(MemberData)
