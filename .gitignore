@@ -283,3 +283,12 @@ test.out
 arg_test.py
 async_ex.py
 flask_test.py
+
+# Chat History
+histories/
+
+# Drive manager
+src/core/managers/drive_manager.py
+
+# Local Saves
+saves/

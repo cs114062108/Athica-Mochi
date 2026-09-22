@@ -13,6 +13,7 @@ from discord import FFmpegPCMAudio
 from .logger import Logger
 
 ASSETS_DIR = Path("assets")
+SAVES_DIR = Path("saves")
 
 INFO_JSON_PATH: str = ASSETS_DIR / "data/info0.json"
 

@@ -207,9 +207,11 @@ class AICog(commands.Cog):
         # Deal with format
         if export_format == "JSON":
             chat_history = GeminiAI.export_chat_history(target_user)
+            """
             max_lenth = 20
             if chat_history:
                 chat_history = chat_history[-max_lenth:]
+            """
             chat_history_text = json.dumps(chat_history, indent=2, ensure_ascii=False)
             file_name = f"chat_history_{target_user.display_name}.json"
         else:

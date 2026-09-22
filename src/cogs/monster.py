@@ -321,7 +321,7 @@ class MonsterCog(commands.Cog):
             # Check guild message count
             guild_message_count = self.guilds_message_count.get(guild_id, 0)
             local_whatever = (not(IS_CLOUD) and guild_message_count > 0)
-            if guild_message_count >= 10 or local_whatever:
+            if guild_message_count >= 10:
                 Logger.info("Try spawning a wild monster every 5 minutes!")
                 Logger.info(f"Guild {guild_id} message count {guild_message_count} met expectations, try to spawn wild monster")
                 Logger.info("Message count cleared")

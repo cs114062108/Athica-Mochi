@@ -3,7 +3,7 @@ from __future__ import annotations
 import discord
 from dataclasses import dataclass
 from enum import Enum
-from typing import overload, TypedDict, Protocol, Callable
+from typing import overload, TypedDict, Protocol, Callable, Literal
 
 # --- For grocery item data ---
 class Grocery(TypedDict):
@@ -12,19 +12,46 @@ class Grocery(TypedDict):
     unit: str
     last_recorded_by: str
 
+# --- For gemini chat history spread store ---
+class HistoryRow(TypedDict):
+    session_id: int
+    index: int
+    role: Literal["model", "user"]
+    part_seq: int
+    type: Literal["text", "function_call", "function_response"]
+    part_id: int
+
+class FnCallRow(TypedDict):
+    index: int
+    name: int
+    arg_type: int
+    arg_name: int
+    arg_value: int
+    id: str
+    
+class FnResRow(TypedDict):
+    index: int
+    name: int
+    res_type: int
+    res_value: str
+
 # --- For gemini chat history data ---
 class ChatFunctionCallResponse(TypedDict):
     result: str
 
 class ChatHistoryPart(TypedDict):
-    type: str
+    type: Literal["text", "function_call", "function_response"]
+    # text
     text: str
+    # function_call
     name: str
     args: dict[str, object]
-    response: str
+    id: str
+    # function_response
+    response: ChatFunctionCallResponse
 
 class ChatHistoryData(TypedDict):
-    role: str
+    role: Literal["model", "user"]
     parts: list[ChatHistoryPart]
 
 # --- For family member ---

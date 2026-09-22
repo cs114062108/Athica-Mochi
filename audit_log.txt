@@ -184,5 +184,8 @@
 
 [2026/09/18] family: add notes commands and tasks
              GeminiService: get_response set timeout for 180.0 seconds, use send_message_async
+            
+[2026/09/22] history_manager: to rows
+             lalalalalala
 
              abcdefghijklmnopqrstuvwxyz

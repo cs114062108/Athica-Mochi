@@ -227,6 +227,7 @@ class GeminiService:
                 # 2. Tool / Function Call
                 elif hasattr(part, "function_call") and part.function_call and part.function_call.name:
                     fc = part.function_call
+                    fc.id
                     try:
                         args = dict(fc.args) if fc.args else {}
                     except Exception:
@@ -234,7 +235,8 @@ class GeminiService:
                     part_data = {
                         "type": "function_call",
                         "name": fc.name,
-                        "args": args
+                        "args": args,
+                        "id": fc.id
                     }
                 
                 # 3. Tool / Function Response

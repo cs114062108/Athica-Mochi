@@ -44,7 +44,7 @@ class FamilyCog(commands.Cog):
         self.save_groceries_task.cancel()
         self.save_notes_task.cancel()
     
-    @tasks.loop(minutes=1.0)
+    @tasks.loop(minutes=5.0)
     async def save_groceries_task(self):
         # Check if grocery is updated
         if not family_manager.grocery_updated:
@@ -75,7 +75,7 @@ class FamilyCog(commands.Cog):
         await self.bot.wait_until_ready()
         Logger.info("Ready for grocery task!")
     
-    @tasks.loop(minutes=1.0)
+    @tasks.loop(minutes=5.0)
     async def save_notes_task(self):
         # Check if notes is updated
         if not family_manager.notes_updated:

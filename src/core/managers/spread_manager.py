@@ -17,10 +17,10 @@ from src.utils import helper
 from src.utils import Logger
 
 # Google Spreadsheat
+from google.oauth2.service_account import Credentials
 import gspread
 from gspread import Spreadsheet, Worksheet
 from gspread.worksheet import JSONResponse
-from google.oauth2.service_account import Credentials
 
 class SpreadManager():
     scope: list[str]
@@ -59,11 +59,11 @@ class SpreadManager():
             Logger.warning(f"❌ Google Sheets API connect error: {e}")
 
     @staticmethod
-    async def run_blocking(func, *args):
+    async def run_blocking(func, *args, **kwargs):
         """Auxiliary tool: Add synchronized functions to a thread pool for execution."""
         loop = asyncio.get_running_loop()
         # Use partial fixed parameters to assign the task to a pre-defined Executor for execution.
-        return await loop.run_in_executor(None, functools.partial(func, *args))
+        return await loop.run_in_executor(None, functools.partial(func, *args, **kwargs))
     
     def get_spreadsheet(self, spreadsheet_name: str) -> Spreadsheet:
         """Get spreadsheet by name (sync)"""

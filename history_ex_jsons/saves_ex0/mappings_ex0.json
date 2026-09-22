@@ -1,0 +1,26 @@
+{
+  "session_names": [
+    "stevendu."
+  ],
+  "types": [
+    "text",
+    "function_call",
+    "function_response"
+  ],
+  "arg_types": [
+    "str",
+    "float",
+    "int"
+  ],
+  "fn_names": [
+    "read_all_groceries",
+    "record_groceries"
+  ],
+  "strings": [
+    "item_name",
+    "tissue paper",
+    "amount",
+    "toothpaste",
+    "cotton swabs"
+  ]
+}
