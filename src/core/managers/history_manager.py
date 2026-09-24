@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import asyncio
+from typing import Sequence
 
 import discord
 from discord import User, Member
@@ -64,6 +65,7 @@ class HistoryManager():
     fn_res_row_index: str = 0
     
     # History spread rows
+    rows_created: bool
     history_rows: list[HistoryRow]
     session_name_rows: list[dict[str, str]]
     fn_name_rows: list[dict[str, str]]
@@ -100,6 +102,7 @@ class HistoryManager():
         self.strings = []
         
         # History spread rows
+        self.rows_created = False
         self.history_rows = []
         self.session_name_rows = []
         self.fn_name_rows = []
@@ -116,8 +119,28 @@ class HistoryManager():
         pass
     
     # --- Load from rows ---
+    async def load_histories_from_spread(self):
+        tasks = [
+            self.history_worksheet_get_records(),
+            self.session_name_worksheet_get_records(),
+            self.fn_name_worksheet_get_records(),
+            self.strings_worksheet_get_records(),
+            self.text_worksheet_get_records(),
+            self.fn_call_worksheet_get_records(),
+            self.fn_res_worksheet_get_records()
+        ]
+        
+        (
+            self.history_rows,
+            self.session_name_rows,
+            self.fn_name_rows,
+            self.string_rows,
+            self.text_rows,
+            self.fn_call_rows,
+            self.fn_response_rows
+        ) = await asyncio.gather(*tasks)
     
-    # --- Export ---
+    # --- Export to spread ---
     def split_histories(self):
         self.texts = []
         self.fn_calls = []
@@ -205,13 +228,6 @@ class HistoryManager():
                 fn_call_row["id"] = fn_call_id
                 self.fn_call_rows.append(fn_call_row)
         
-        session_id = 0
-        fn_name_id = 0
-        string_id = 0
-        text_id = 0
-        fn_call_id = 0
-        fn_res_id = 0
-        
         for index, fn_res in enumerate(self.fn_responses):
             fn_res_row: FnResRow = {}
             fn_res_row["index"] = index
@@ -219,6 +235,11 @@ class HistoryManager():
             fn_res_row["res_type"] = self.arg_types.index(type(fn_res["response"]["result"]))
             fn_res_row["res_value"] = fn_res["response"]["result"]
             self.fn_response_rows.append(fn_res_row)
+        
+        session_id = 0
+        text_id = 0
+        fn_call_id = 0
+        fn_res_id = 0
         
         for session_name, histories in self.session_histories.items():
             index = 0 # index of history of each session
@@ -256,6 +277,180 @@ class HistoryManager():
         self.creat_mappings()
         self.create_mapping_rows()
         self.creat_history_rows()
+        self.rows_created = True
+    
+    async def save_histories_to_spread(self):
+        if not self.rows_created:
+            self.create_rows()
+        
+        history_srows = []
+        for row in self.history_rows:
+            srow = [val for key, val in row.items()]
+            history_srows.append(srow)
+        
+        session_name_srows = []
+        for row in self.session_name_rows:
+            srow = [val for key, val in row.items()]
+            session_name_srows.append(srow)
+        
+        fn_name_srows = []
+        for row in self.fn_name_rows:
+            srow = [val for key, val in row.items()]
+            fn_name_srows.append(srow)
+        
+        string_srows = []
+        for row in self.string_rows:
+            srow = [val for key, val in row.items()]
+            string_srows.append(srow)
+        
+        text_srows = []
+        for row in self.text_rows:
+            srow = [val for key, val in row.items()]
+            text_srows.append(srow)
+        
+        fn_call_srows = []
+        for row in self.fn_call_rows:
+            srow = [val for key, val in row.items()]
+            fn_call_srows.append(srow)
+        
+        fn_res_srows = []
+        for row in self.fn_response_rows:
+            srow = [val for key, val in row.items()]
+            fn_res_srows.append(srow)
+        
+        tasks = [
+            self.history_worksheet_replace_all(history_srows),
+            self.session_name_worksheet_replace_all(session_name_srows),
+            self.fn_name_worksheet_replace_all(fn_name_srows),
+            self.strings_worksheet_replace_all(string_srows),
+            self.text_worksheet_replace_all(text_srows),
+            self.fn_call_worksheet_replace_all(fn_call_srows),
+            self.fn_res_worksheet_replace_all(fn_res_srows)
+        ]
+        
+        await asyncio.gather(*tasks)
+        
+        self.rows_created = False
+    
+    # --- Spread Helpers ---    
+    async def get_or_create_gemini_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
+        """Get or create gemini worksheet"""
+        if not self.spread_manager.client:
+            return None
+        
+        return await self.spread_manager.get_or_create_worksheet(self.gemini_spreadsheet_name, worksheet_name, headers)
+    
+    async def gemini_worksheet_overwrite_all(self, worksheet_name: str, headers: list[str], rows: Sequence[Sequence[str | int | float]]):
+        sheet = await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+        if not sheet:
+            return
+        
+        await self.spread_manager.sheet_overwrite_all(sheet, headers, rows)
+    
+    # -- session name --
+    async def get_session_name_worksheet(self) -> Worksheet:
+        worksheet_name = "session_names"
+        headers = ["index", "name"]
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+    
+    async def session_name_worksheet_replace_all(self, rows: Sequence[Sequence[str | int | float]]):
+        worksheet_name = "session_names"
+        headers = ["index", "name"]
+        return await self.gemini_worksheet_overwrite_all(worksheet_name, headers, rows)
+    
+    async def session_name_worksheet_get_records(self) -> list[dict[str, int | float | str]]:
+        sheet = await self.get_session_name_worksheet()
+        return await self.spread_manager.sheet_get_all_records(sheet)
+    
+    # -- fn name --
+    async def get_fn_name_worksheet(self) -> Worksheet:
+        worksheet_name = "fn_names"
+        headers = ["index", "name"]
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+    
+    async def fn_name_worksheet_replace_all(self, rows: Sequence[Sequence[str | int | float]]):
+        worksheet_name = "fn_names"
+        headers = ["index", "name"]
+        return await self.gemini_worksheet_overwrite_all(worksheet_name, headers, rows)
+    
+    async def fn_name_worksheet_get_records(self) -> list[dict[str, int | float | str]]:
+        sheet = await self.get_fn_name_worksheet()
+        return await self.spread_manager.sheet_get_all_records(sheet)
+    
+    # -- strings --
+    async def get_strings_worksheet(self) -> Worksheet:
+        worksheet_name = "strings"
+        headers = ["index", "value"]
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+    
+    async def strings_worksheet_replace_all(self, rows: Sequence[Sequence[str | int | float]]):
+        worksheet_name = "strings"
+        headers = ["index", "value"]
+        return await self.gemini_worksheet_overwrite_all(worksheet_name, headers, rows)
+    
+    async def strings_worksheet_get_records(self) -> list[dict[str, int | float | str]]:
+        sheet = await self.get_strings_worksheet()
+        return await self.spread_manager.sheet_get_all_records(sheet)
+    
+    # -- text --
+    async def get_text_worksheet(self) -> Worksheet:
+        worksheet_name = "text"
+        headers = ["index", "text"]
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+
+    async def text_worksheet_replace_all(self, rows: Sequence[Sequence[str | int | float]]):
+        worksheet_name = "text"
+        headers = ["index", "text"]
+        return await self.gemini_worksheet_overwrite_all(worksheet_name, headers, rows)
+    
+    async def text_worksheet_get_records(self) -> list[dict[str, int | float | str]]:
+        sheet = await self.get_text_worksheet()
+        return await self.spread_manager.sheet_get_all_records(sheet)
+    
+    # -- histories --
+    async def get_history_worksheet(self) -> Worksheet:
+        worksheet_name = "histories"
+        headers = typed_dict_get_keys(HistoryRow)
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+    
+    async def history_worksheet_replace_all(self, rows: Sequence[Sequence[str | int | float]]):
+        worksheet_name = "histories"
+        headers = typed_dict_get_keys(HistoryRow)
+        return await self.gemini_worksheet_overwrite_all(worksheet_name, headers, rows)
+    
+    async def history_worksheet_get_records(self) -> list[dict[str, int | float | str]]:
+        sheet = await self.get_history_worksheet()
+        return await self.spread_manager.sheet_get_all_records(sheet)
+    
+    # -- fn call --
+    async def get_fn_call_worksheet(self) -> Worksheet:
+        worksheet_name = "function_call"
+        headers = typed_dict_get_keys(FnCallRow)
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+    
+    async def fn_call_worksheet_replace_all(self, rows: Sequence[Sequence[str | int | float]]):
+        worksheet_name = "function_call"
+        headers = typed_dict_get_keys(FnCallRow)
+        return await self.gemini_worksheet_overwrite_all(worksheet_name, headers, rows)
+    
+    async def fn_call_worksheet_get_records(self) -> list[dict[str, int | float | str]]:
+        sheet = await self.get_fn_call_worksheet()
+        return await self.spread_manager.sheet_get_all_records(sheet)
+    
+    # -- fn res --
+    async def get_fn_res_worksheet(self) -> Worksheet:
+        worksheet_name = "function_response"
+        headers = typed_dict_get_keys(FnResRow)
+        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
+
+    async def fn_res_worksheet_replace_all(self, rows: Sequence[Sequence[str | int | float]]):
+        worksheet_name = "function_response"
+        headers = typed_dict_get_keys(FnResRow)
+        return await self.gemini_worksheet_overwrite_all(worksheet_name, headers, rows)
+    
+    async def fn_res_worksheet_get_records(self) -> list[dict[str, int | float | str]]:
+        sheet = await self.get_fn_res_worksheet()
+        return await self.spread_manager.sheet_get_all_records(sheet)
     
     # --- JSONfy test ---
     def history_to_dict(self) -> dict[str, object]:
@@ -312,46 +507,3 @@ class HistoryManager():
             Logger.info(f"Rows dict saved to {path}")
         except Exception as e:
             Logger.warning(f"Failed to save rows dict: {e}")
-    
-    # --- Spread Helpers ---    
-    async def get_or_create_gemini_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:
-        """Get or create gemini worksheet"""
-        if not self.spread_manager.client:
-            return None
-        
-        return await self.spread_manager.get_or_create_worksheet(self.gemini_spreadsheet_name, worksheet_name, headers)
-    
-    async def get_session_name_work_sheet(self) -> Worksheet:
-        worksheet_name = "session_names"
-        headers = ["index", "name"]
-        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
-    
-    async def get_fn_name_work_sheet(self) -> Worksheet:
-        worksheet_name = "fn_names"
-        headers = ["index", "name"]
-        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
-    
-    async def get_strings_work_sheet(self) -> Worksheet:
-        worksheet_name = "strings"
-        headers = ["index", "value"]
-        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
-    
-    async def get_text_work_sheet(self) -> Worksheet:
-        worksheet_name = "strings"
-        headers = ["index", "text"]
-        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
-
-    async def get_history_work_sheet(self) -> Worksheet:
-        worksheet_name = "histories"
-        headers = typed_dict_get_keys(HistoryRow)
-        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
-    
-    async def get_fn_call_work_sheet(self) -> Worksheet:
-        worksheet_name = "function_call"
-        headers = typed_dict_get_keys(FnCallRow)
-        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)
-    
-    async def get_fn_res_work_sheet(self) -> Worksheet:
-        worksheet_name = "function_response"
-        headers = typed_dict_get_keys(FnResRow)
-        return await self.get_or_create_gemini_worksheet(worksheet_name, headers)

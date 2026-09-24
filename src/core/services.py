@@ -64,6 +64,17 @@ if __name__ == "__main__":
             history_manager.json_save_history_dict()
             history_manager.json_save_mappings_dict()
             history_manager.json_save_rows_dict()
+            
+            do_save_spread = input("Save to spreads?: ").strip()
+            if do_save_spread.lower() == "y":
+                asyncio.run(history_manager.save_histories_to_spread())
+        elif mode == 2:
+            history_manager.json_save_rows_dict()
+            
+            asyncio.run(history_manager.load_histories_from_spread())
+            
+            history_manager.json_save_rows_dict()
+            
     except KeyboardInterrupt:
         print("Looks like bye!")
     

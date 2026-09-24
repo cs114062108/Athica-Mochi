@@ -1,0 +1,32 @@
+{
+  "session_names": [
+    "bcdu_",
+    "stevendu."
+  ],
+  "types": [
+    "text",
+    "function_call",
+    "function_response"
+  ],
+  "arg_types": [
+    "str",
+    "float",
+    "int"
+  ],
+  "fn_names": [
+    "store_to_spreadsheets",
+    "read_all_groceries",
+    "delete_grocery_item"
+  ],
+  "strings": [
+    "content",
+    "吃了和風照燒雞肉御膳",
+    "name",
+    "Skytree",
+    "SkyTree",
+    "user_name",
+    "Brother",
+    "item_name",
+    "cotton swab"
+  ]
+}
