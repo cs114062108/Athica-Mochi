@@ -3,7 +3,7 @@ from discord.ext import commands
 from discord import app_commands
 
 # Command Type
-from typing import Union, Optional
+from typing import Union, Optional, Literal
 from discord.app_commands import Command, AppCommand, ContextMenu, Group
 CommandType = Union[Command, Group, ContextMenu, AppCommand]
 
@@ -39,35 +39,41 @@ class Help(commands.Cog):
             synced_commands = await resource_manager.get_app_commands()
             
             self.cmd_ids = {cmd.name: str(cmd.id) for cmd in synced_commands}
-            Logger.info(f"Command id cache updated: {len(self.cmd_ids)} commands found.")
+            #Logger.info(f"Command id cache updated: {len(self.cmd_ids)} commands found.")
         except Exception as e:
             Logger.warning(f"Failed to fetch remote command IDs: {e}")
     
-    async def get_command_categories(self):
+    async def get_command_categories(self, filter: Literal["None", "Family Member Only"] = "None") -> dict[str, list[str]]:
         """Get command category cache"""
-        """
-        # If the cache is empty, fetch once first.
-        if not self.cmd_ids:
-            await self.get_command_ids()
-        """
-        if self.all_commands and self.categories:
-            return
+        if self.all_commands and self.categories and filter == "None":
+            return self.categories
         
         # Get from resource_manager
         await self.get_command_ids()
         
         # 1. Retrieve all global commands
         # These are the commands synchronized to Discord via tree.sync()
-        if not IS_CLOUD:
-            #all_commands = self.bot.tree.get_commands(guild=GUILD)
-            self.all_commands = self.bot.tree.get_commands()
-        else:
-            self.all_commands = self.bot.tree.get_commands()
+        if not self.all_commands:
+            if not IS_CLOUD:
+                #all_commands = self.bot.tree.get_commands(guild=GUILD)
+                self.all_commands = self.bot.tree.get_commands()
+            else:
+                self.all_commands = self.bot.tree.get_commands()
         
         # 2. Create a dictionary to store the categorized commands: {Cog name: [command list]}
-        self.categories: dict[str, list[str]] = {}
+        categories: dict[str, list[str]] = {}
 
         for cmd in self.all_commands:
+            # Filter
+            if filter != "None":
+                cont = False
+                match (filter):
+                    case "Family Member Only":
+                        if not helper.is_family_member_only(cmd):
+                            cont = True
+                if cont:
+                    continue
+            
             # Get the name of Cog
             # cmd.binding usually points to a Cog instance.
             cog_name = "No category"
@@ -93,16 +99,22 @@ class Help(commands.Cog):
                 cmd_mention = f"`/{cmd.name}`"
                 cmd_entry = f"{cmd_mention}: (no description available)"
 
-            if cog_name not in self.categories:
-                self.categories[cog_name] = []
-            self.categories[cog_name].append(cmd_entry)
+            if cog_name not in categories:
+                categories[cog_name] = []
+            categories[cog_name].append(cmd_entry)
+        
+        if filter == "None":
+            self.categories = categories
+        
+        return categories
     
-    def _create_base_embed(self, category_filter: Optional[str] = None) -> discord.Embed:
+    def _create_base_embed(self, category_filter: Optional[str] = None, filter: str = "None") -> discord.Embed:
         """Create the base structure for the Embed."""
         partial = "part of " if category_filter else ""
+        filter_str = f"`{filter}`" if filter != "None" else ""
         embed = discord.Embed(
             title="📖 Robot Instruction Description Menu",
-            description=f"The following are {partial}all of the currently registered forward slash commands, the system will update automatically:",
+            description=f"The following are {partial}all of the currently registered {filter_str}slash commands, the system will update automatically:",
             color=0x3498db
         )
         bot_user = self.bot.user
@@ -159,11 +171,13 @@ class Help(commands.Cog):
         ][:25] # Always slice to 25!
     
     @app_commands.command(name="help", description="List all app commands [help]")
-    @app_commands.describe(category="The category of commands")
+    @app_commands.describe(category="The category of commands",
+                           filter="Filter of commands")
     @app_commands.autocomplete(category=category_autocomplete)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
-    async def help(self, interaction: discord.Interaction, category: Optional[str] = None):
+    async def help(self, interaction: discord.Interaction, category: Optional[str] = None,
+                   filter: Literal["None", "Family Member Only"] = "None"):
         """
         Displays categorized commands.
         If a command ID is in cache, it uses the clickable mention format </name:id>.
@@ -171,11 +185,11 @@ class Help(commands.Cog):
         """
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         await interaction.response.defer()
-        await self.get_command_categories()
+        categories = await self.get_command_categories(filter)
         
         # Establishing the Embeds
         embeds: list[discord.Embed] = []
-        current_embed = self._create_base_embed(category)
+        current_embed = self._create_base_embed(category, filter)
         
         # Calculate current Embed base character count (title + description)
         current_char_count = len(current_embed.title or "") + len(current_embed.description or "")
@@ -183,7 +197,8 @@ class Help(commands.Cog):
         cat_cmd_count = 0
         
         # 3. Add the categorized data to the Embed Field
-        for cat_name, cmd_list in self.categories.items():
+        for cat_name, cmd_list in categories.items():
+            # A spefic category
             if category and (cat_name != category):
                 continue
 
@@ -199,7 +214,7 @@ class Help(commands.Cog):
                 # 2. Check if Discord single Embed limits are exceeded (max 25 fields or total chars near 5500)
                 if len(current_embed.fields) >= 24 or (current_char_count + field_len > 5500):
                     embeds.append(current_embed)
-                    current_embed = self._create_base_embed(category)
+                    current_embed = self._create_base_embed(category, filter)
                     current_char_count = len(current_embed.title or "") + len(current_embed.description or "")
 
                 current_embed.add_field(
@@ -215,7 +230,7 @@ class Help(commands.Cog):
 
         # Configure page numbering and footer info
         cmd_count = len(self.all_commands)
-        count_text = f"{cat_cmd_count}/{cmd_count}" if category else f"{cmd_count}"
+        count_text = f"{cat_cmd_count}/{cmd_count}" if category or filter != "None" else f"{cmd_count}"
         total_pages = len(embeds)
 
         for i, emb in enumerate(embeds):

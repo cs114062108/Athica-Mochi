@@ -108,6 +108,7 @@ class FamilyCog(commands.Cog):
     
     # --- App commands --
     # -- Member --
+    @helper.family_member_only
     @app_commands.command(name="add_family_member", description="Add a user to the family members")
     @app_commands.describe(user="The user you want to add as a family member", role="The role name of the family member")
     @app_commands.guild_only()
@@ -196,6 +197,7 @@ class FamilyCog(commands.Cog):
 
         await interaction.channel.send(output_text)
     
+    @helper.family_member_only
     @app_commands.command(name="check_family_member", description="Check if a user is a family member")
     @app_commands.describe(user="The user you want to check")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -225,6 +227,7 @@ class FamilyCog(commands.Cog):
         else:
             await interaction.followup.send(f"No, {user.mention} is not an family member!")
 
+    @helper.family_member_only
     @app_commands.command(name="member_role_name_map", description="Get the mapping of member display names and roles")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
@@ -252,6 +255,7 @@ class FamilyCog(commands.Cog):
         await interaction.followup.send(output_text)
     
     # -- Groceries --
+    @helper.family_member_only
     @app_commands.command(name="check_groceries", description="Check all the groceries the AI Agent recorded")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
@@ -274,6 +278,7 @@ class FamilyCog(commands.Cog):
         output_text += f"```json\n{groceries_dict_text}\n```"
         await interaction.followup.send(output_text)
 
+    @helper.family_member_only
     @app_commands.command(name="add_grocery", description="Add or remove specific amount of a grocery item from the data")
     @app_commands.describe(item_name="The name of the item", amount="The amount of the item", unit="Optional, the unit of the item")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -302,6 +307,7 @@ class FamilyCog(commands.Cog):
         succeed, final_amount = family_manager.add_or_use_item(item_name, amount, user_name=member_role, unit=unit)
         await interaction.followup.send(f"{'Succeeded' if succeed else 'Failed'}, the final amount of '{item_name}' is {final_amount}")
     
+    @helper.family_member_only
     @app_commands.command(name="clear_grocery", description="Set the amount of a grocery data to zero")
     @app_commands.describe(item_name="The name of the item")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -335,6 +341,7 @@ class FamilyCog(commands.Cog):
             else:
                 await interaction.followup.send(f"Failed, the amount of '{item_name}' is already {prev_amount}!")
     
+    @helper.family_member_only
     @app_commands.command(name="delete_grocery", description="Delete a grocery completely from the data")
     @app_commands.describe(item_name="The name of the item")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -365,6 +372,7 @@ class FamilyCog(commands.Cog):
         else:
             await interaction.followup.send(f"Failed, the item '{item_name}' does not exist!")
     
+    @helper.family_member_only
     @app_commands.command(name="save_groceries_to_spread", description="Save all the groceries to spreadsheet")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
@@ -398,6 +406,7 @@ class FamilyCog(commands.Cog):
         else:
             await interaction.followup.send("Failed to save grocery to spread!")
     
+    @helper.family_member_only
     @app_commands.command(name="read_groceries_from_spread", description="Read the grocery datas stored in spreadsheet")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
@@ -427,6 +436,7 @@ class FamilyCog(commands.Cog):
         await interaction.followup.send(output_text)
     
     # -- Notes --
+    @helper.family_member_only
     @app_commands.command(name="add_note", description="Add a note to the data")
     @app_commands.describe(content="The content of the note")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -455,6 +465,7 @@ class FamilyCog(commands.Cog):
         note_str = json.dumps(note, indent=2, ensure_ascii=False)
         await interaction.followup.send(f"Added note:\n" + f"```json\n{note_str}\n```")
     
+    @helper.family_member_only
     @app_commands.command(name="edit_last_note", description="Edit the last note written")
     @app_commands.describe(content="The content of the note")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
@@ -495,6 +506,7 @@ class FamilyCog(commands.Cog):
             else:
                 await interaction.followup.send(f"Failed, the last note is not updated!\n" + f"```json\n{note_str}```")
     
+    @helper.family_member_only
     @app_commands.command(name="check_notes", description="Check all the notes written to the data")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
@@ -517,6 +529,7 @@ class FamilyCog(commands.Cog):
         output_text += f"```json\n{notes_text}\n```"
         await interaction.followup.send(output_text)
     
+    @helper.family_member_only
     @app_commands.command(name="save_notes_to_spread", description="Save all the notes written in the data to spreadsheet")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
@@ -550,6 +563,7 @@ class FamilyCog(commands.Cog):
         else:
             await interaction.followup.send("Failed to save notes to spread!")
     
+    @helper.family_member_only
     @app_commands.command(name="read_notes_from_spread", description="Read all the notes written in the spreadsheet")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds

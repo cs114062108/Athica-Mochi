@@ -10,7 +10,7 @@ import asyncio
 """
 For resource_manager to get bot's emojis, stickers, sounds
 """
-from src.core.services import resource_manager, monster_manager, family_manager
+from src.core.services import resource_manager, monster_manager, family_manager, history_manager
 from src.core.gemini_service import GeminiAI
 
 # API
@@ -60,21 +60,25 @@ class BotEngine(commands.Bot):
         Logger.info("Setup other services")
         print("-------------------------------------------------------------------------------------------------------------")
         
+        # Asynchronous setups
         to_setup = [
             monster_manager.setup(), 
-            family_manager.setup()
+            family_manager.setup(),
+            history_manager.setup()
         ]
         
         await asyncio.gather(*to_setup)
+        
         print("-------------------------------------------------------------------------------------------------------------")
     
     async def passes_bot(self):
         """Passes the bot instance to some other services"""
         Logger.info("Passing the bot instance to other services")
         # For resource_manager to get bot's emojis, stickers, sounds
-        resource_manager.pass_bot(self)
         GeminiAI.pass_bot(self)
+        resource_manager.pass_bot(self)
         monster_manager.pass_bot(self)
+        history_manager.pass_bot(self)
         await family_manager.pass_bot(self)
     
     async def setup_hook(self):

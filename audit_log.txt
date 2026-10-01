@@ -188,4 +188,13 @@
 [2026/09/22] history_manager: to rows
              lalalalalala
 
+[2026/09/30] history_manager: from rows
+             helper, help (family, gemini): help Family Only Command filter
+             gemini_helper: exported history format to SDK history format
+             GeminiService: get_chat_session pass in previous saved history succeeded, YAH!!
+
+[2026/10/01] === Git commited and pushed ===
+             == deployed but not load in prev chat history data yet ==
+             lalalalalala
+
              abcdefghijklmnopqrstuvwxyz

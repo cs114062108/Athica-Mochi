@@ -143,6 +143,7 @@ class AICog(commands.Cog):
             for model_name in GeminiAI.model_names if current.lower() in model_name.lower()
         ][:25] # Always slice to 25!
     
+    @helper.family_member_only
     @app_commands.command(name="set_global_model", description="Set the global model")
     @app_commands.describe(model_name="The name of the model")
     @app_commands.autocomplete(model_name=model_auto_complete)
@@ -175,6 +176,7 @@ class AICog(commands.Cog):
             await interaction.followup.send(f"There is no such model named `{model_name}`!")
     
     # -- Get chat history --
+    @helper.family_member_only
     @app_commands.command(name="get_chat_history", description="Get chat history with Gemini AI as a file or text")
     @app_commands.describe(user="Target user to view history for", 
                            export_format="Choose export format: JSON data or Readable Markdown text")
@@ -229,9 +231,18 @@ class AICog(commands.Cog):
         else:
             # Buffer for file attachment
             output_text = f"This is the chat history for {target_user.mention} (Exceeded character limit, export as attached file):"
-            file_buffer = io.BytesIO(chat_history_text.encode('utf-8'))
-            discord_file = discord.File(fp=file_buffer, filename=file_name)
-            await interaction.followup.send(output_text, file=discord_file)
+            try:
+                file_buffer = io.BytesIO(chat_history_text.encode('utf-8'))
+                discord_file = discord.File(fp=file_buffer, filename=file_name)
+                await interaction.followup.send(output_text, file=discord_file)
+            except Exception:
+                max_lenth = 20
+                output_text += f"\n(File too large, only export the last {max_lenth} histories)"
+                if chat_history:
+                    chat_history = chat_history[-max_lenth:]
+                file_buffer = io.BytesIO(chat_history_text.encode('utf-8'))
+                discord_file = discord.File(fp=file_buffer, filename=file_name)
+                await interaction.followup.send(output_text, file=discord_file)
     
     # -- Engage in chat --
     @app_commands.command(name="chat", description="Chat with Gemini AI")

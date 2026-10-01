@@ -42,7 +42,7 @@ class HistoryManager():
     # -- History --
     # History data
     session_histories: dict[str, list[ChatHistoryData]]
-    texts: list[str]
+    texts: list[str | ChatHistoryPart]
     fn_calls: list[ChatHistoryPart]
     fn_responses: list[ChatHistoryPart]
     
@@ -65,6 +65,7 @@ class HistoryManager():
     fn_res_row_index: str = 0
     
     # History spread rows
+    updated: bool
     rows_created: bool
     history_rows: list[HistoryRow]
     session_name_rows: list[dict[str, str]]
@@ -102,6 +103,7 @@ class HistoryManager():
         self.strings = []
         
         # History spread rows
+        self.updated = False
         self.rows_created = False
         self.history_rows = []
         self.session_name_rows = []
@@ -111,12 +113,35 @@ class HistoryManager():
         self.fn_call_rows = []
         self.fn_response_rows = []
     
-    def get_history(self, session_name: str, histories: list[ChatHistoryData]):
+    # --- History API functions ---
+    def pass_history(self, session_name: str, histories: list[ChatHistoryData]):
+        """Pass history data of a chat session to the manager"""
+        prev_histories = self.session_histories.get(session_name)
+        if prev_histories:
+            if prev_histories == histories:
+                return
+        
         self.session_histories[session_name] = histories
+        self.updated = True
+        self.rows_created = False
     
     # --- Setup ---
     async def setup(self):
+        #await self.load_histories_from_spread()
         pass
+    
+    # --- Pass bot and report to owner ---
+    def pass_bot(self, bot: BotEngine):
+        """Pass the bot to monster_manager"""
+        self.bot = bot
+        if self.bot is not None:
+            Logger.info(f"Bot {self.bot.__class__.__name__} passed to monster_manager")
+        else:
+            Logger.warning("Error passing bot")
+
+    async def report_to_owner(self, issue_text: str):
+        if self.bot:
+            await self.bot.report_to_owner(issue_text)
     
     # --- Load from rows ---
     async def load_histories_from_spread(self):
@@ -139,12 +164,116 @@ class HistoryManager():
             self.fn_call_rows,
             self.fn_response_rows
         ) = await asyncio.gather(*tasks)
+        
+        self.from_rows()
+    
+    def from_rows(self):
+        self.mapping_from_rows()
+        self.parts_from_rows()
+        self.histories_from_rows()
+    
+    def mapping_from_rows(self):
+        self.session_names = []
+        self.fn_names = []
+        self.strings = []
+        
+        for session_name_row in self.session_name_rows:
+            self.session_names.append(str(session_name_row["name"]))
+        
+        for fn_name_row in self.fn_name_rows:
+            self.fn_names.append(str(fn_name_row["name"]))
+        
+        for string_row in self.string_rows:
+            self.strings.append(str(string_row["value"]))
+    
+    def parts_from_rows(self):
+        self.texts = []
+        self.fn_calls = []
+        self.fn_responses = []
+        
+        for text_row in self.text_rows:
+            text_part: ChatHistoryPart = {}
+            text_part["type"] = "text"
+            text_part["text"] = str(text_row["text"])
+            self.texts.append(text_part)
+        
+        for fn_call_row in self.fn_call_rows:
+            fn_call_part: ChatHistoryPart = {}
+            
+            index = fn_call_row["index"]
+            #fn_call_part["index"] = index
+                        
+            fn_call_part["type"] = "function_call"
+            fn_call_part["name"] = self.fn_names[fn_call_row["fn_name"]]
+            fn_call_part["args"] = {}
+            fn_call_part["id"] = fn_call_row["id"]
+            
+            if len(self.fn_calls) < index+1:
+                self.fn_calls.append(fn_call_part)
+            
+            if fn_call_row["arg_type"] != -1:
+                name = fn_call_row["arg_name"]
+                name = self.strings[name]
+                
+                value = fn_call_row["arg_value"]
+                if fn_call_row["arg_type"] == 0:
+                    value = self.strings[value]
+                arg_type = self.arg_types[fn_call_row["arg_type"]]
+                value = arg_type(value)
+                
+                self.fn_calls[index]["args"][name] = value
+                
+        
+        for fn_res_row in self.fn_response_rows:
+            fn_res_part: ChatHistoryPart = {}
+            fn_res_part["type"] = "function_response"
+            fn_res_part["name"] = self.fn_names[fn_res_row["fn_name"]]
+            res_type = self.arg_types[fn_res_row["res_type"]]
+            fn_res_part["response"] = {"result": res_type(fn_res_row["res_value"])}
+            self.fn_responses.append(fn_res_part)
+    
+    def histories_from_rows(self):
+        self.session_histories = {}
+        
+        for history_row in self.history_rows:
+            session_name = self.session_names[history_row["session_id"]]
+            if session_name not in self.session_histories:
+                self.session_histories[session_name] = []
+            session_history: list[ChatHistoryData] = self.session_histories[session_name]
+            
+            history: ChatHistoryData = {}
+            
+            his_index = history_row["index"]
+            #history["index"] = his_index
+            
+            history["role"] = history_row["role"]
+            history["parts"] = []
+            
+            if len(session_history) < his_index+1:
+                session_history.append(history)
+            
+            idx_history = session_history[his_index]
+            
+            # Get part
+            part_type = history_row["type"]
+            part_id = history_row["part_id"]
+            part: ChatHistoryPart = {}
+            match (part_type):
+                case 0:
+                    part = self.texts[part_id]
+                case 1:
+                    part = self.fn_calls[part_id]
+                case 2:
+                    part = self.fn_responses[part_id]
+            
+            idx_history["parts"].append(part)
     
     # --- Export to spread ---
     def split_histories(self):
         self.texts = []
         self.fn_calls = []
         self.fn_responses = []
+        his_idx = 0
         for session_name, histories in self.session_histories.items():
             for history in histories:
                 for part in history["parts"]:
@@ -152,9 +281,12 @@ class HistoryManager():
                         case "text":
                             self.texts.append(part["text"])
                         case "function_call":
+                            if not ("id" in part):
+                                part["id"] = f"call_{6767+his_idx}"
                             self.fn_calls.append(part)
                         case "function_response":
                             self.fn_responses.append(part)
+                his_idx += 1
     
     def creat_mappings(self):
         self.session_names = []
@@ -207,15 +339,16 @@ class HistoryManager():
         for index, text in enumerate(self.texts):
             self.text_rows.append({"index": index, "text": text})
         
+        # -- function calls --
         for index, fn_call in enumerate(self.fn_calls):
             fn_call_index = index
             fn_call_name = self.fn_names.index(fn_call["name"])
             fn_call_id = fn_call.get("id", f"call_{6767+index}")
-            fn_call_row: FnCallRow = {"index": fn_call_index, "name": fn_call_name}
+            fn_call_row: FnCallRow = {"index": fn_call_index, "fn_name": fn_call_name}
             args = fn_call["args"]
             if args:
                 for arg_name, arg_value in args.items():
-                    fn_call_row: FnCallRow = {"index": fn_call_index, "name": fn_call_name}
+                    fn_call_row: FnCallRow = {"index": fn_call_index, "fn_name": fn_call_name}
                     fn_call_row["arg_type"] = self.arg_types.index(type(arg_value))
                     fn_call_row["arg_name"] = self.strings.index(arg_name)
                     fn_call_row["arg_value"] = self.strings.index(arg_value) if isinstance(arg_value, str) else arg_value
@@ -228,14 +361,16 @@ class HistoryManager():
                 fn_call_row["id"] = fn_call_id
                 self.fn_call_rows.append(fn_call_row)
         
+        # -- function response --
         for index, fn_res in enumerate(self.fn_responses):
             fn_res_row: FnResRow = {}
             fn_res_row["index"] = index
-            fn_res_row["name"] = self.fn_names.index(fn_res["name"])
+            fn_res_row["fn_name"] = self.fn_names.index(fn_res["name"])
             fn_res_row["res_type"] = self.arg_types.index(type(fn_res["response"]["result"]))
             fn_res_row["res_value"] = fn_res["response"]["result"]
             self.fn_response_rows.append(fn_res_row)
         
+        # -- histories --
         session_id = 0
         text_id = 0
         fn_call_id = 0
@@ -280,42 +415,45 @@ class HistoryManager():
         self.rows_created = True
     
     async def save_histories_to_spread(self):
+        if not self.updated:
+            return
+        
         if not self.rows_created:
             self.create_rows()
         
         history_srows = []
         for row in self.history_rows:
-            srow = [val for key, val in row.items()]
+            srow = [str(val) for key, val in row.items()]
             history_srows.append(srow)
         
         session_name_srows = []
         for row in self.session_name_rows:
-            srow = [val for key, val in row.items()]
+            srow = [str(val) for key, val in row.items()]
             session_name_srows.append(srow)
         
         fn_name_srows = []
         for row in self.fn_name_rows:
-            srow = [val for key, val in row.items()]
+            srow = [str(val) for key, val in row.items()]
             fn_name_srows.append(srow)
         
         string_srows = []
         for row in self.string_rows:
-            srow = [val for key, val in row.items()]
+            srow = [str(val) for key, val in row.items()]
             string_srows.append(srow)
         
         text_srows = []
         for row in self.text_rows:
-            srow = [val for key, val in row.items()]
+            srow = [str(val) for key, val in row.items()]
             text_srows.append(srow)
         
         fn_call_srows = []
         for row in self.fn_call_rows:
-            srow = [val for key, val in row.items()]
+            srow = [str(val) for key, val in row.items()]
             fn_call_srows.append(srow)
         
         fn_res_srows = []
         for row in self.fn_response_rows:
-            srow = [val for key, val in row.items()]
+            srow = [str(val) for key, val in row.items()]
             fn_res_srows.append(srow)
         
         tasks = [
@@ -487,6 +625,24 @@ class HistoryManager():
             Logger.info(f"Mappings dict saved to {path}")
         except Exception as e:
             Logger.warning(f"Failed to save mappings dict: {e}")
+    
+    def load_rows_from_json(self):
+        try:
+            path = SAVES_DIR / "rows.json"
+            with open(path, "r", encoding="utf-8") as f:
+                dat: dict[str, object] = json.load(f)
+                
+            self.history_rows = dat.get("histories", [])
+            self.session_name_rows = dat.get("session_names", [])
+            self.fn_name_rows = dat.get("fn_names", [])
+            self.string_rows = dat.get("strings", [])
+            self.text_rows = dat.get("text", [])
+            self.fn_call_rows = dat.get("function_call", [])
+            self.fn_response_rows = dat.get("function_response", [])
+            
+            Logger.info(f"Rows dict loaded from {path}")
+        except Exception as e:
+            Logger.warning(f"Failed to laod rows dict: {e}")
     
     def rows_to_dict(self) -> dict[str, object]:
         dat = {}

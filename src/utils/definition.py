@@ -23,7 +23,7 @@ class HistoryRow(TypedDict):
 
 class FnCallRow(TypedDict):
     index: int
-    name: int
+    fn_name: int
     arg_type: int
     arg_name: int
     arg_value: int
@@ -31,7 +31,7 @@ class FnCallRow(TypedDict):
     
 class FnResRow(TypedDict):
     index: int
-    name: int
+    fn_name: int
     res_type: int
     res_value: str
 

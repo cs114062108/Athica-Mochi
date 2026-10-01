@@ -31,7 +31,7 @@ if __name__ == "__main__":
     
     try:
         mode = int(sys.argv[1])
-        if mode not in [1, 2]:
+        if mode not in [1, 2, 3]:
             exit(1)
     except Exception as err:
         print(f"{err.__class__.__name__}: {err}")
@@ -41,6 +41,7 @@ if __name__ == "__main__":
         root = tk.Tk()
         root.withdraw()
         
+        # Create rows from history | overwrite to spread
         if mode == 1:
             history_manager.json_save_history_dict()
             history_manager.json_save_mappings_dict()
@@ -57,7 +58,7 @@ if __name__ == "__main__":
                 if not name:
                     name = "test"
                 
-                history_manager.get_history(name, histories)
+                history_manager.pass_history(name, histories)
             
             history_manager.create_rows()
             
@@ -65,14 +66,30 @@ if __name__ == "__main__":
             history_manager.json_save_mappings_dict()
             history_manager.json_save_rows_dict()
             
-            do_save_spread = input("Save to spreads?: ").strip()
+            do_save_spread = input("Overwrite to spreads?: ").strip()
             if do_save_spread.lower() == "y":
                 asyncio.run(history_manager.save_histories_to_spread())
+        
+        # Load rows from spread
         elif mode == 2:
+            history_manager.json_save_history_dict()
+            history_manager.json_save_mappings_dict()
             history_manager.json_save_rows_dict()
             
             asyncio.run(history_manager.load_histories_from_spread())
             
+            history_manager.json_save_history_dict()
+            history_manager.json_save_mappings_dict()
+            history_manager.json_save_rows_dict()
+        
+        # Load from local saved rows
+        elif mode == 3:
+            history_manager.load_rows_from_json()
+            
+            history_manager.from_rows()
+            
+            history_manager.json_save_history_dict()
+            history_manager.json_save_mappings_dict()
             history_manager.json_save_rows_dict()
             
     except KeyboardInterrupt:

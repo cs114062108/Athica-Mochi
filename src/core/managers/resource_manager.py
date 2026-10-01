@@ -78,6 +78,7 @@ class ResourceManager:
         """API to get app commands"""
         if not self._synced_commands:
             await self.fetch_app_commands()
+            Logger.info(f"Command id cache updated: {len(self._synced_commands)} commands found.")
         return self._synced_commands
     
     # -- Load emoji --

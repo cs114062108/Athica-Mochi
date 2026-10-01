@@ -14,6 +14,11 @@ from typing import Callable, TypeVar
 
 T = TypeVar('T')
 
+# Command Type
+from typing import Union, Optional
+from discord.app_commands import Command, AppCommand, ContextMenu, Group
+CommandType = Union[Command, Group, ContextMenu, AppCommand]
+
 # --- Helper functions ---
 async def send_error(interaction: discord.Interaction, msg_str: str):
     """Send slash command error message"""
@@ -59,6 +64,26 @@ def disable_command(func):
     """Disable the app command"""
     return func
 disable_command = app_commands.guilds(*[])
+
+def family_member_only(cmd: CommandType):
+    """Decorator that adds a 'family_member_only' attribute to a command, but it isn't mandatory
+    
+    Must place on top of all the decorators
+    """
+    if not hasattr(cmd, "family_member_only"):
+        #print(hasattr(cmd, "family_member_only"))
+        cmd.family_member_only = True
+        #print(hasattr(cmd, "family_member_only"))
+    
+    return cmd
+
+def is_family_member_only(cmd: CommandType) -> bool:
+    """Function that checkes if a command is family member only"""
+    #print(cmd.__dict__)
+    if not hasattr(cmd, "family_member_only"):
+        return False
+    
+    return cmd.family_member_only
 
 def handle_429(func):
     """

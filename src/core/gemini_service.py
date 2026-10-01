@@ -15,11 +15,11 @@ from typing import AsyncGenerator, Generator, Optional, Callable, Coroutine
 
 from src.data.api import *
 from src.utils import Logger
-from src.core.services import spread_manager, family_manager
+from src.core.services import history_manager, family_manager
 
 # Chat History
 from src.utils import ChatHistoryData
-from .gemini_helper import format_chat_history_readable, parse_quota_error
+from .gemini_helper import format_chat_history_readable, parse_quota_error, convert_to_sdk_history
 
 # Bot
 from typing import TYPE_CHECKING
@@ -132,6 +132,7 @@ class GeminiService:
         except Exception as e:
             Logger.error(f"Failed to initialize Gemini SDK: {e}")
 
+    # --- Instantiate models ---
     def _create_model_instance(self, model_name: str, has_tools: bool = True) -> GenerativeModel | None:
         """Helper method to construct a GenerativeModel with shared configurations."""
         tools = self.tools if has_tools else None 
@@ -156,9 +157,14 @@ class GeminiService:
             self.model_names.append(model_name)
         return self.models[model_name]
 
+    # --- Tools ---
     def get_tools(self):
         self.tools = GeminiToolbox.tools
 
+    async def process_func_tool(self, name: str, args: dict[str, object]):
+        return await GeminiToolbox.process_func_tool(name, args)
+    
+    # --- Pass bot and report to owner 000
     def pass_bot(self, bot: BotEngine):
         """Pass the bot to gemini service"""
         self.bot = bot
@@ -172,13 +178,24 @@ class GeminiService:
         if self.bot:
             await self.bot.report_to_owner(issue_text)
 
-    async def process_func_tool(self, name: str, args: dict[str, object]):
-        return await GeminiToolbox.process_func_tool(name, args)
-
     def get_user_model_name(self, user_name: str) -> str:
         model_name = self.user_model_names.get(user_name, "Nothing")
         return model_name
     
+    # --- Save chat history ---
+    def export_save_chat_histories(self):
+        """Export and save chat histories to history manager"""
+        user_names = self.chat_sessions.keys()
+        for user_name in user_names:
+            user_histories = self.export_chat_history(user_name)
+            history_manager.pass_history(user_name, user_histories)
+    
+    async def save_chat_histories_to_spread(self):
+        """Save the chat histories to spread via history manager"""
+        self.export_save_chat_histories()
+        await history_manager.save_histories_to_spread()
+    
+    # --- Export chat history ---
     def get_chat_history(self, user: User | Member | str):
         """Get a chat history object for a user"""
         # Get the user id or name
@@ -289,6 +306,7 @@ class GeminiService:
         
         return format_chat_history_readable(history, user, max_lenth)
     
+    # --- Chat Session ---
     def get_chat_session(self, user: User | Member | str) -> ChatSession:
         """
         Retrieves or creates a ChatSession for a user.
@@ -340,14 +358,30 @@ class GeminiService:
             # Gemini remember user name, and also family member role
             member_intro = f" I also have the family member role '{member_role}'" if member_role else ""
             member_response = f", member {member_role} of the family" if member_role else ""
-            introduction = [
+            init_intro: list = [
                 {"role": "user", "parts": [f"Hello, you can call me '{user_display_name}'.{member_intro}"]},
                 {"role": "model", "parts": [f"Greetings, {user_display_name}! How can I assist you today{member_response}?"]}
             ]
             
+            # Get previous saved history
+            """
+            prev_exp_history = history_manager.session_histories.get(user_name, [])
+            if prev_exp_history:
+                prev_history = convert_to_sdk_history(prev_exp_history)
+            else:
+                prev_history = []
+            """
+            
             # You can add a system instruction here if needed via 'history' or model init
+            """
+            if prev_history:
+                current_history = prev_history
+            else:
+                current_history = init_intro
+            """
+            current_history = init_intro
             self.chat_sessions[user_name] = model_inst.start_chat(
-                history=introduction
+                history=current_history
             )
 
         # Case 2: Session exists, but model switch requested
@@ -366,7 +400,11 @@ class GeminiService:
         
         return self.chat_sessions[user_name]
 
+    # --- Switch model ---
     async def rate_limit_switch_global_model(self, quota_id: str, retry_seconds: int | None):
+        if not quota_id.startswith("GenerateRequestsPerDayPerProjectPerModel"):
+            return
+        
         prev_model_name = self.model_name
         self.model_index = self.model_names.index(self.model_name)
         model_cnt = len(self.model_names)
@@ -420,6 +458,7 @@ class GeminiService:
         Logger.info(f"Global default model changed to [{new_model_name}]")
         return True
     
+    # --- Call API Response ---
     async def get_response(self, user: User | Member, prompt: str) -> str:
         """
         Retrieves a response from Gemini, maintaining a unique chat session per user.
@@ -493,7 +532,7 @@ class GeminiService:
                 quota_info = parse_quota_error(error_msg)
                 quota_id = quota_info["quota_id"]
                 retry_seconds = quota_info["retry_seconds"]
-                log_text = f"🪫 Rate limit hit (429) for model '{self.model_name}'. Please try later.\n"
+                log_text = f"🪫 Rate limit hit (429) for model `{self.get_user_model_name(user_name)}`. Please try later.\n"
                 log_text += f"* quota_id: `{quota_id}`\n"
                 log_text += f"* retry_seconds: `{retry_seconds}`"
                 Logger.warning(log_text)

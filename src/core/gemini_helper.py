@@ -48,6 +48,107 @@ def format_chat_history_readable(history: list[ChatHistoryData], user: User | Me
         lines.append("---")
     return "\n".join(lines)
 
+def convert_to_sdk_history(exported_history: list[ChatHistoryData]) -> list[dict[str, object]]:
+    """
+    Convert the exported format or the history restored from a spreadsheet
+    into the `history` format recognized by the Gemini SDK (`start_chat`).
+    
+    Example of Input Format (exported_history):
+    [
+        {
+            "role": "user",
+            "parts": [{"type": "text", "text": "Hello"}]
+        },
+        {
+            "role": "model",
+            "parts": [
+                {"type": "function_call", "name": "read_groceries", "args": {}, "id": "call_1234567"}
+            ]
+        },
+        {
+            "role": "user",
+            "parts": [
+                {"type": "function_response", "name": "read_groceries", "response": {"result": "..."}}
+            ]
+        }
+    ]
+    
+    Output format (Gemini SDK compatible):
+    [
+        {
+            "role": "user",
+            "parts": [{"text": "Hello"}]
+        },
+        {
+            "role": "model",
+            "parts": [
+                {"function_call": {"name": "read_groceries", "args": {}, "id": "call_1234567"}}
+            ]
+        },
+        {
+            "role": "user",
+            "parts": [
+                {"function_response": {"name": "read_groceries", "response": {"result": "..."}}}
+            ]
+        }
+    ]
+    """
+    sdk_history: list[dict[str, object]] = []
+
+    for entry in exported_history:
+        role = entry.get("role", "user")
+        raw_parts = entry.get("parts", [])
+        converted_parts: list[dict[str, object]] = []
+
+        for part in raw_parts:
+            # If it is already a plain string
+            if isinstance(part, str):
+                converted_parts.append({"text": part})
+                continue
+
+            part_type = part.get("type")
+
+            # 1. Normal text (Text)
+            if part_type == "text" or "text" in part:
+                text_val = part.get("text", "")
+                if text_val:
+                    converted_parts.append({"text": text_val})
+
+            # 2. Tool/Function Call
+            elif part_type == "function_call" or "function_call" in part:
+                if "function_call" in part:
+                    fc = part["function_call"]
+                else:
+                    fc = {
+                        "name": part.get("name", ""),
+                        "args": part.get("args", {}),
+                        "id": part.get("id", "")
+                    }
+                converted_parts.append({"function_call": fc})
+
+            # 3. Tool/Function Response
+            elif part_type == "function_response" or "function_response" in part:
+                if "function_response" in part:
+                    fr = part["function_response"]
+                else:
+                    fr = {
+                        "name": part.get("name", ""),
+                        "response": part.get("response", {})
+                    }
+                converted_parts.append({"function_response": fr})
+
+            # 4. Fault Tolerance for Other/Legacy Data
+            elif "content" in part:
+                converted_parts.append({"text": str(part["content"])})
+
+        if converted_parts:
+            sdk_history.append({
+                "role": role,
+                "parts": converted_parts
+            })
+
+    return sdk_history
+
 def parse_quota_error(error_msg: str) -> dict[str, str | int | None]:
     """
     Extract quota_id and retry delay from Gemini API 429 Exception message.
@@ -79,7 +180,7 @@ if __name__ == "__main__":
     
     try:
         mode = int(sys.argv[1])
-        if mode not in [1, 2]:
+        if mode not in [1, 2, 3]:
             exit(1)
     except Exception as err:
         print(f"{err.__class__.__name__}: {err}")
@@ -101,11 +202,31 @@ if __name__ == "__main__":
             save_path = filedialog.asksaveasfilename(
                 filetypes=[("Markdown", ["*.md"])],
             )
-            print(f"save path: {history_path}")
+            print(f"save path: {save_path}")
             
             with open(save_path, "w", encoding="utf-8") as f:
                 f.write(formated_md)
+        
         elif mode == 2:
+            exp_history_path = filedialog.askopenfilename(
+                filetypes=[("Exported Chat History", ["*.json"])], 
+            )
+            print(f"selected file: {exp_history_path}")
+            
+            exp_history = load_data(exp_history_path)
+            
+            sdk_history = convert_to_sdk_history(exp_history)
+            sdk_history_text = json.dumps(sdk_history, indent=2, ensure_ascii=False)
+            
+            save_path = filedialog.asksaveasfilename(
+                filetypes=[("SDK Chat History", ["*.json"])],
+            )
+            print(f"save path: {save_path}")
+            
+            with open(save_path, "w", encoding="utf-8") as f:
+                f.write(sdk_history_text)
+        
+        elif mode == 3:
             err_path = filedialog.askopenfilename(
                 filetypes=[("Err message", ["*.txt"])], 
             )
