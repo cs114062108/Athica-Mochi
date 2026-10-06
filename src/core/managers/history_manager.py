@@ -474,6 +474,8 @@ class HistoryManager():
         
         await asyncio.gather(*tasks)
         
+        # Reset update state
+        self.updated = False
         self.rows_created = False
         return True
     
