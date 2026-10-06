@@ -78,7 +78,12 @@ class HistoryManager():
     def __init__(self, spread_manager: SpreadManager):
         self.spread_manager = spread_manager
         # Please ensure that the correct spreadsheet name is entered in the environmental variables or here.
-        self.gemini_spreadsheet_name = GEMINI_SPREADSHEET_NAME
+        
+        # Seperate test gemini test history from formal to different spreads
+        if IS_CLOUD:
+            self.gemini_spreadsheet_name = GEMINI_SPREADSHEET_NAME
+        else:
+            self.gemini_spreadsheet_name = TEST_GEMINI_SPREADSHEET_NAME
         
         # -- History --
         # History data
@@ -127,8 +132,7 @@ class HistoryManager():
     
     # --- Setup ---
     async def setup(self):
-        #await self.load_histories_from_spread()
-        pass
+        await self.load_histories_from_spread()
     
     # --- Pass bot and report to owner ---
     def pass_bot(self, bot: BotEngine):
@@ -414,12 +418,14 @@ class HistoryManager():
         self.creat_history_rows()
         self.rows_created = True
     
-    async def save_histories_to_spread(self):
+    async def save_histories_to_spread(self) -> bool:
         if not self.updated:
-            return
+            return False
         
         if not self.rows_created:
             self.create_rows()
+
+        Logger.info("Chat history updated, saving to spreads")
         
         history_srows = []
         for row in self.history_rows:
@@ -469,6 +475,7 @@ class HistoryManager():
         await asyncio.gather(*tasks)
         
         self.rows_created = False
+        return True
     
     # --- Spread Helpers ---    
     async def get_or_create_gemini_worksheet(self, worksheet_name: str, headers: list[str]) -> Worksheet:

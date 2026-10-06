@@ -179,12 +179,12 @@ class AICog(commands.Cog):
     @helper.family_member_only
     @app_commands.command(name="get_chat_history", description="Get chat history with Gemini AI as a file or text")
     @app_commands.describe(user="Target user to view history for", 
-                           export_format="Choose export format: JSON data or Readable Markdown text")
+                           export_format="Choose export format: Readable Markdown text or JSON data")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def get_chat_history(self, interaction: discord.Interaction, 
                                user: Optional[discord.User] = None,
-                               export_format: Literal["JSON", "Markdown (Readable)"] = "JSON"):
+                               export_format: Literal["JSON", "Markdown (Readable)"] = "Markdown (Readable)"):
         # Acknowledge that a message should be sent later (ignore the default 3 seconds)
         in_guild = interaction.guild is not None
         is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
@@ -209,11 +209,6 @@ class AICog(commands.Cog):
         # Deal with format
         if export_format == "JSON":
             chat_history = GeminiAI.export_chat_history(target_user)
-            """
-            max_lenth = 20
-            if chat_history:
-                chat_history = chat_history[-max_lenth:]
-            """
             chat_history_text = json.dumps(chat_history, indent=2, ensure_ascii=False)
             file_name = f"chat_history_{target_user.display_name}.json"
         else:
@@ -243,6 +238,41 @@ class AICog(commands.Cog):
                 file_buffer = io.BytesIO(chat_history_text.encode('utf-8'))
                 discord_file = discord.File(fp=file_buffer, filename=file_name)
                 await interaction.followup.send(output_text, file=discord_file)
+
+    # -- Save chat histories to spread --
+    @helper.family_member_only
+    @app_commands.command(name="save_chat_histories", description="Save all the chat histories to spread")
+    @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
+    @helper.maybe_guilds
+    async def save_chat_histories(self, interaction: discord.Interaction):
+        in_guild = interaction.guild is not None
+        is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
+        ephemeral = in_guild and (not is_agent_channel)
+        await interaction.response.defer(ephemeral=ephemeral)
+        
+        # Check owner or family member
+        is_owner = await self.bot.is_owner(interaction.user)
+        is_member = family_manager.check_member(interaction.user)
+        if not (is_owner or is_member):
+            await interaction.followup.send("No, you are not a family member or my owner!")
+            return
+        
+        saved = False
+        succeed = False
+        try:
+            saved = await GeminiAI.save_chat_histories_to_spread()
+            succeed = True
+        except Exception as error:
+            Logger.warning(f"Error saving histories to spread: {error}")
+            Logger.warning(f"{error.__class__.__name__}: {error}")
+        
+        if succeed:
+            if saved:
+                await interaction.followup.send("Histories succeeded saved to spread!")
+            else:
+                await interaction.followup.send("Already up to date, nothing to be saved!")
+        else:
+            await interaction.followup.send("Failed to save histories to spread!")
     
     # -- Engage in chat --
     @app_commands.command(name="chat", description="Chat with Gemini AI")

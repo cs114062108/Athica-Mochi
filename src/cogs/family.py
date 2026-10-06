@@ -49,6 +49,11 @@ class FamilyCog(commands.Cog):
         # Check if grocery is updated
         if not family_manager.grocery_updated:
             return
+        
+        # Check if is on cloud
+        if not IS_CLOUD:
+            return
+        
         Logger.info("Groceries updated, auto saving to spread:")
         
         saved = False
@@ -80,6 +85,11 @@ class FamilyCog(commands.Cog):
         # Check if notes is updated
         if not family_manager.notes_updated:
             return
+        
+        # Check if is on cloud
+        if not IS_CLOUD:
+            return
+        
         Logger.info("Notes updated, auto saving to spread:")
         
         saved = False
@@ -373,7 +383,7 @@ class FamilyCog(commands.Cog):
             await interaction.followup.send(f"Failed, the item '{item_name}' does not exist!")
     
     @helper.family_member_only
-    @app_commands.command(name="save_groceries_to_spread", description="Save all the groceries to spreadsheet")
+    @app_commands.command(name="save_groceries", description="Save all the groceries to spreadsheet")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def save_groceries_to_spread(self, interaction: discord.Interaction):
@@ -530,7 +540,7 @@ class FamilyCog(commands.Cog):
         await interaction.followup.send(output_text)
     
     @helper.family_member_only
-    @app_commands.command(name="save_notes_to_spread", description="Save all the notes written in the data to spreadsheet")
+    @app_commands.command(name="save_notes", description="Save all the notes written in the data to spreadsheet")
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def save_notes_to_spread(self, interaction: discord.Interaction):

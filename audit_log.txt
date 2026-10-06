@@ -197,4 +197,12 @@
              == deployed but not load in prev chat history data yet ==
              lalalalalala
 
+[2026/10/06] api: TEST_GEMINI_SPREADSHEET_NAME
+             history_manager: Seperate test gemini test history from formal to different spreads
+             gemini: command to save history to spreadsheet
+             === Git commited and pushed || Deployed ===
+                Command save chat histories to spread
+                Seperate test gemini test history from formal to different spreads
+             lalalalalala
+
              abcdefghijklmnopqrstuvwxyz

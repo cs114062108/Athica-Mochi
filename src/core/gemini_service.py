@@ -164,7 +164,7 @@ class GeminiService:
     async def process_func_tool(self, name: str, args: dict[str, object]):
         return await GeminiToolbox.process_func_tool(name, args)
     
-    # --- Pass bot and report to owner 000
+    # --- Pass bot and report to owner ---
     def pass_bot(self, bot: BotEngine):
         """Pass the bot to gemini service"""
         self.bot = bot
@@ -190,10 +190,10 @@ class GeminiService:
             user_histories = self.export_chat_history(user_name)
             history_manager.pass_history(user_name, user_histories)
     
-    async def save_chat_histories_to_spread(self):
+    async def save_chat_histories_to_spread(self) -> bool:
         """Save the chat histories to spread via history manager"""
         self.export_save_chat_histories()
-        await history_manager.save_histories_to_spread()
+        return await history_manager.save_histories_to_spread()
     
     # --- Export chat history ---
     def get_chat_history(self, user: User | Member | str):
@@ -364,22 +364,19 @@ class GeminiService:
             ]
             
             # Get previous saved history
-            """
-            prev_exp_history = history_manager.session_histories.get(user_name, [])
-            if prev_exp_history:
-                prev_history = convert_to_sdk_history(prev_exp_history)
+            prev_exported_history = history_manager.session_histories.get(user_name, [])
+            if prev_exported_history:
+                prev_history = convert_to_sdk_history(prev_exported_history)
+                Logger.info(f"Previous history for user {user_name} found, load it into chat session")
             else:
                 prev_history = []
-            """
+                Logger.info(f"The previous history for user {user_name} is clean!")
             
             # You can add a system instruction here if needed via 'history' or model init
-            """
             if prev_history:
                 current_history = prev_history
             else:
                 current_history = init_intro
-            """
-            current_history = init_intro
             self.chat_sessions[user_name] = model_inst.start_chat(
                 history=current_history
             )
