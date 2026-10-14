@@ -10,17 +10,23 @@ class Info:
     _items_data: list[Item]
     _bad_words: list[str]
     _badword_replace: str
+    
     # Gemini model names
     gemini_model_names: list[str]
+    
+    # Gemini response timeout
+    gemini_response_timeout: float = 180.0
     
     def __init__(self, monsters_data: list[Monster] | None = None, 
                  items_data: list[Item] | None = None, 
                  badword_replace: str = "", bad_words: list[str] | None = None,
-                 gemini_model_names: list[str] | None = None):
+                 gemini_model_names: list[str] | None = None,
+                 gemini_response_timeout: float = 0.0):
         self._monsters_data = monsters_data if monsters_data else []
         self._items_data = items_data if items_data else []
         self._bad_words = bad_words if bad_words else []
         self._badword_replace = badword_replace if badword_replace else ""
+        
         # Gemini model names
         model_names = [
             "gemini-3.7-flash",
@@ -29,6 +35,9 @@ class Info:
         ]
 
         self.gemini_model_names = gemini_model_names if gemini_model_names else model_names
+        
+        # Gemini response timeout
+        self.gemini_response_timeout = gemini_response_timeout if gemini_response_timeout else self.gemini_response_timeout
     
     @property
     def monsters(self) -> list[Monster]:
@@ -79,8 +88,11 @@ class Info:
 
         # Gemini model names
         gemini_model_names = data.get("gemini_model_names") or []
+        
+        # Gemini response timeout
+        gemini_response_timeout = data.get("gemini_response_timeout") or 0.0
 
-        game_info = cls(monsters, items, badword_replace, badwords, gemini_model_names)
+        game_info = cls(monsters, items, badword_replace, badwords, gemini_model_names, gemini_response_timeout)
 
         return game_info
 
@@ -88,12 +100,18 @@ class Info:
         data = {}
         # Gemini model names
         data["gemini_model_names"] = self.gemini_model_names
+        
+        # Gemini response timeout
+        data["gemini_response_timeout"] = self.gemini_response_timeout
+        
         # Monsters and Items data
         data["monsters"] = list(self._monsters_data)
         data["items"] = list(self._items_data)
+        
         # Profanity
         data["badword_replace"] = self._badword_replace
         data["badwords"] = list(self._bad_words)
+        
         return data
 
     def save(self):

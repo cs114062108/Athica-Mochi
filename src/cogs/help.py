@@ -111,7 +111,7 @@ class Help(commands.Cog):
     def _create_base_embed(self, category_filter: Optional[str] = None, filter: str = "None") -> discord.Embed:
         """Create the base structure for the Embed."""
         partial = "part of " if category_filter else ""
-        filter_str = f"`{filter}`" if filter != "None" else ""
+        filter_str = f"`{filter}` " if filter != "None" else ""
         embed = discord.Embed(
             title="📖 Robot Instruction Description Menu",
             description=f"The following are {partial}all of the currently registered {filter_str}slash commands, the system will update automatically:",

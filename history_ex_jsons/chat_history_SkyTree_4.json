@@ -17,7 +17,8 @@
         "args": {
           "content": "記得裝消毒酒精",
           "name": "Brother"
-        }
+        },
+        "id": "call_6768"
       }
     ]
   },
@@ -57,7 +58,8 @@
       {
         "type": "function_call",
         "name": "read_all_notes",
-        "args": {}
+        "args": {},
+        "id": "call_6772"
       }
     ]
   },
@@ -97,7 +99,8 @@
       {
         "type": "function_call",
         "name": "read_all_groceries",
-        "args": {}
+        "args": {},
+        "id": "call_6776"
       }
     ]
   },
@@ -140,7 +143,8 @@
         "args": {
           "user_name": "Brother",
           "item_name": "cotton swab"
-        }
+        },
+        "id": "call_6780"
       }
     ]
   },
@@ -202,6 +206,47 @@
       {
         "type": "text",
         "text": "在 **Tool（函式介面）設計** 上，建議也採用 **1-indexed**，並在參數說明（Docstring）中明確標註：\n\n1. **減少模型出錯率**：使用者通常會說「修改第 3 則」，若 Tool 採用 1-indexed，模型可直接傳入 `3`，不需做 `-1` 的算術轉換，能有效避免 LLM 的「Off-by-one（差 1）」錯誤。\n2. **提示詞明確標記**：可以在參數描述寫明例如 `note_index: 1-based index of the note to edit/delete`。\n\n*(如果後續筆記數量多或常被增刪，使用唯一的 ID/UUID 來指定筆記會比 index 更為穩健。)*"
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      {
+        "type": "text",
+        "text": "測試一下，你還記得我的名字嗎？"
+      }
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      {
+        "type": "function_call",
+        "name": "get_family_role_names",
+        "args": {},
+        "id": "call_264346"
+      }
+    ]
+  },
+  {
+    "role": "user",
+    "parts": [
+      {
+        "type": "function_response",
+        "name": "get_family_role_names",
+        "response": {
+          "result": "All family members:\n{\n  \"Brother\": {\n    \"name\": \"SkyTree\",\n    \"mention\": \"<@1033031066409242645>\"\n  },\n  \"Dad\": {\n    \"name\": \"BC Du\",\n    \"mention\": \"<@1405183042598862859>\"\n  },\n  \"Cat\": {\n    \"name\": \"Little Cat\",\n    \"mention\": \"<@1464555763803488288>\"\n  }\n}"
+        }
+      }
+    ]
+  },
+  {
+    "role": "model",
+    "parts": [
+      {
+        "type": "text",
+        "text": "記得喔！您的角色是 **Brother**，名字是 **SkyTree**！"
       }
     ]
   }

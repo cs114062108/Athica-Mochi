@@ -5,6 +5,7 @@
     "gemini-3.6-flash",
     "gemini-3.5-flash"
   ],
+  "gemini_response_timeout": 300.0,
   "monsters": [
     {
       "index": 1,

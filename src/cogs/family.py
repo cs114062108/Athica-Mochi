@@ -3,7 +3,7 @@ from __future__ import annotations
 import discord
 from discord.ext import commands, tasks
 from discord import app_commands
-from typing import Optional
+from typing import Optional, Literal
 
 import json
 
@@ -40,7 +40,7 @@ class FamilyCog(commands.Cog):
     
     # --- Background tasks ---
     def cog_unload(self):
-        # Stop the task if the Cog is unloaded to prevent memory leaks
+        # Stop the tasks if the Cog is unloaded to prevent memory leaks
         self.save_groceries_task.cancel()
         self.save_notes_task.cancel()
     
@@ -74,7 +74,7 @@ class FamilyCog(commands.Cog):
             Logger.warning("Failed to save grocery to spread!")
     
     @save_groceries_task.before_loop
-    async def before_my_task(self):
+    async def before_save_groceries_task(self):
         # Very important: Wait until the bot is logged in before starting
         Logger.info("Grocery task waiting for ready!")
         await self.bot.wait_until_ready()
@@ -110,7 +110,7 @@ class FamilyCog(commands.Cog):
             Logger.warning("Failed to save notes to spread!")
     
     @save_notes_task.before_loop
-    async def before_my_task(self):
+    async def before_save_notes_task(self):
         # Very important: Wait until the bot is logged in before starting
         Logger.info("Notes task waiting for ready!")
         await self.bot.wait_until_ready()

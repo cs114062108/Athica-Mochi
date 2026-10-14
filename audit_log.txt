@@ -207,4 +207,14 @@
                 Try fix history save update state
              lalalalalala
 
+[2026/10/13] history_manager: export history methods
+             gemini: get_chat_history command get chat histories from history_manager instead from GeminiAI
+             GeminiAI: pass history to history_manager after response
+             gemini: save_chat_histories command calls history_manager instead of GeminiAI
+             gemini: save chat histories background task
+             === Git commited and pushed || Deployed ===
+                Auto save chat history task
+                Every 1 minute
+                Call history_manager directly
+
              abcdefghijklmnopqrstuvwxyz

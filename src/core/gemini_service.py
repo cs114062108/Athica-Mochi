@@ -183,8 +183,13 @@ class GeminiService:
         return model_name
     
     # --- Save chat history ---
-    def export_save_chat_histories(self):
-        """Export and save chat histories to history manager"""
+    def pass_user_chat_histories(self, user_name: str):
+        """Export the chat histories of a specific user"""
+        user_histories = self.export_chat_history(user_name)
+        history_manager.pass_history(user_name, user_histories)
+    
+    def pass_all_chat_histories(self):
+        """Export and pass chat histories to history manager"""
         user_names = self.chat_sessions.keys()
         for user_name in user_names:
             user_histories = self.export_chat_history(user_name)
@@ -192,7 +197,7 @@ class GeminiService:
     
     async def save_chat_histories_to_spread(self) -> bool:
         """Save the chat histories to spread via history manager"""
-        self.export_save_chat_histories()
+        self.pass_all_chat_histories()
         return await history_manager.save_histories_to_spread()
     
     # --- Export chat history ---
@@ -496,12 +501,15 @@ class GeminiService:
                 # Limit the entire request (including SDK automatic retries) to a maximum execution time of 120 seconds.
                 response = await asyncio.wait_for(
                     chat.send_message_async(display_name_text+prompt),
-                    timeout=180.0
+                    timeout=BotInfo.gemini_response_timeout
                 )
             except asyncio.TimeoutError:
                 Logger.warning(f"Gemini API timeout for user {user.name} (Possible 503 or server queue)")
                 return "⚠️ The Google AI server is currently busy (request timed out); please try again later."
 
+            # Pass user history to history manager
+            self.pass_user_chat_histories(user_name)
+            
             fn_call = response.candidates[0].content.parts[0].function_call
             if fn_call:
                 Logger.info(f"Gemini required function: {fn_call.name}")
@@ -626,6 +634,9 @@ class GeminiService:
                 elif chunk.text:
                     full_text += chunk.text
                     yield full_text # Yield the current accumulated text
+            
+            # Pass user history to history manager
+            self.pass_user_chat_histories(user_name)
                     
         except Exception as e:
             # Handle specific error cases (like safety filters or API limits)

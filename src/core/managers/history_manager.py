@@ -25,6 +25,7 @@ from src.utils import Logger
 from src.utils import typed_dict_get_keys
 from src.utils import ChatHistoryData, ChatHistoryPart, ChatFunctionCallResponse
 from src.utils import HistoryRow, FnCallRow, FnResRow
+from src.core.gemini_helper import format_chat_history_readable
 
 # Bot Info
 from src.data.info import BotInfo
@@ -146,6 +147,28 @@ class HistoryManager():
     async def report_to_owner(self, issue_text: str):
         if self.bot:
             await self.bot.report_to_owner(issue_text)
+    
+    # --- Export chat history ---
+    def get_chat_histories(self, user: User | Member | str) -> list[ChatHistoryData]:
+        """Get the stored chat history of a user"""
+        
+        # Get the user id or name
+        if isinstance(user, User) or isinstance(user, Member):
+            user_id = str(user.id)
+            user_name = user.name
+        else:
+            user_id = str(user)
+            user_name = str(user)
+            
+        histories = self.session_histories.get(user_name, [])
+        
+        return histories
+    
+    def get_chat_history_readable(self, user: User | Member | str, max_lenth: int | None = None) -> str:
+        """Get the stored chat history of a user in readable markdown format"""
+        histories = self.get_chat_histories(user)
+        formatted = format_chat_history_readable(histories, user, max_lenth)
+        return formatted
     
     # --- Load from rows ---
     async def load_histories_from_spread(self):
