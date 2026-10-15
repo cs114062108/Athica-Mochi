@@ -98,7 +98,6 @@ class GeminiService:
         
         # Tools & Instructions
         self.tools = GeminiToolbox.tools
-        self.get_tools()
 
         self.instruction = (
             "You are a helpful discord assistent and also a family assistent."
@@ -158,9 +157,6 @@ class GeminiService:
         return self.models[model_name]
 
     # --- Tools ---
-    def get_tools(self):
-        self.tools = GeminiToolbox.tools
-
     async def process_func_tool(self, name: str, args: dict[str, object]):
         return await GeminiToolbox.process_func_tool(name, args)
     
@@ -418,7 +414,9 @@ class GeminiService:
         self.set_global_model(new_model_name)
         log_msg = f"🪫 Model [{prev_model_name}] got rate limited, switching model to [{new_model_name}]\n"
         log_msg += f"\nQuota id: {quota_id}\n"
-        log_msg += f"Retry secondes: {retry_seconds}"
+        log_msg += f"Retry secondes: {retry_seconds}\n"
+        model_name = self.models[prev_model_name].model_name
+        log_msg += f"Limited model name: {model_name}"
         Logger.info(log_msg)
         await self.report_to_owner(log_msg)
 
@@ -537,9 +535,12 @@ class GeminiService:
                 quota_info = parse_quota_error(error_msg)
                 quota_id = quota_info["quota_id"]
                 retry_seconds = quota_info["retry_seconds"]
-                log_text = f"🪫 Rate limit hit (429) for model `{self.get_user_model_name(user_name)}`. Please try later.\n"
+                user_model_name = self.get_user_model_name(user_name)
+                log_text = f"🪫 Rate limit hit (429) for model `{user_model_name}`. Please try later.\n"
                 log_text += f"* quota_id: `{quota_id}`\n"
                 log_text += f"* retry_seconds: `{retry_seconds}`"
+                model_name = self.models[user_model_name].model_name
+                log_text += f"* model_name: `{model_name}`"
                 Logger.warning(log_text)
                 await self.rate_limit_switch_global_model(quota_id, retry_seconds)
                 return log_text
