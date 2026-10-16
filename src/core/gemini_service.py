@@ -538,7 +538,7 @@ class GeminiService:
                 user_model_name = self.get_user_model_name(user_name)
                 log_text = f"🪫 Rate limit hit (429) for model `{user_model_name}`. Please try later.\n"
                 log_text += f"* quota_id: `{quota_id}`\n"
-                log_text += f"* retry_seconds: `{retry_seconds}`"
+                log_text += f"* retry_seconds: `{retry_seconds}`\n"
                 model_name = self.models[user_model_name].model_name
                 log_text += f"* model_name: `{model_name}`"
                 Logger.warning(log_text)
