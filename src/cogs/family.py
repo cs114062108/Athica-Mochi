@@ -288,13 +288,21 @@ class FamilyCog(commands.Cog):
         output_text += f"```json\n{groceries_dict_text}\n```"
         await interaction.followup.send(output_text)
 
+    async def item_name_auto_complete(self, interaction: discord.Interaction, current: str):
+        # Filter the list based on what the user has typed so far (current)
+        return [
+            app_commands.Choice(name=item_name, value=item_name)
+            for item_name in family_manager.grocery_dict.keys() if current.lower() in item_name.lower()
+        ][:25] # Always slice to 25!
+    
     @helper.family_member_only
     @app_commands.command(name="add_grocery", description="Add or remove specific amount of a grocery item from the data")
     @app_commands.describe(item_name="The name of the item", amount="The amount of the item", unit="Optional, the unit of the item")
+    @app_commands.autocomplete(item_name=item_name_auto_complete)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def add_grocery(self, interaction: discord.Interaction, item_name: str, amount: int,
-                            unit: Optional[str] = None):
+                          unit: Optional[str] = None):
         in_guild = interaction.guild is not None
         is_agent_channel = in_guild and family_manager.interact_in_agent_channel(interaction)
         ephemeral = in_guild and (not is_agent_channel)
