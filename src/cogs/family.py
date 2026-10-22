@@ -328,6 +328,7 @@ class FamilyCog(commands.Cog):
     @helper.family_member_only
     @app_commands.command(name="clear_grocery", description="Set the amount of a grocery data to zero")
     @app_commands.describe(item_name="The name of the item")
+    @app_commands.autocomplete(item_name=item_name_auto_complete)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def clear_grocery(self, interaction: discord.Interaction, item_name: str):
@@ -362,6 +363,7 @@ class FamilyCog(commands.Cog):
     @helper.family_member_only
     @app_commands.command(name="delete_grocery", description="Delete a grocery completely from the data")
     @app_commands.describe(item_name="The name of the item")
+    @app_commands.autocomplete(item_name=item_name_auto_complete)
     @app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
     @helper.maybe_guilds
     async def delete_grocery(self, interaction: discord.Interaction, item_name: str):
